@@ -20,8 +20,15 @@ export function usePlaceholderTextures(specs: readonly PlaceholderSpec[]): Reado
       .catch(() => undefined)
       .then(() => {
         if (isCancelled) return
-        created = specs.map(drawPlaceholder)
-        setTextures(new Map(specs.map((spec, i) => [spec.key, created[i]])))
+        try {
+          // Collected one by one, so a failure part-way can still free the ones already drawn
+          for (const spec of specs) created.push(drawPlaceholder(spec))
+          setTextures(new Map(specs.map((spec, i) => [spec.key, created[i]])))
+        } catch (error) {
+          console.error('Could not draw the placeholder screens; leaving them plain.', error)
+          created.forEach((texture) => texture.dispose())
+          created = []
+        }
       })
 
     return () => {

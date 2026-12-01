@@ -21,8 +21,17 @@ function buildSky(): { geometry: SphereGeometry; material: MeshBasicMaterial } {
   }
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
 
-  // Seen from inside, and unaffected by fog: it is the thing the fog fades toward
-  const material = new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false })
+  // Seen from inside, and unaffected by fog: it is the thing the fog fades toward. Fog colours are not
+  // tone mapped, so the dome is not either, or its horizon would not match the fogged floor; dithering
+  // hides the banding a smooth 8-bit gradient would otherwise show.
+  const material = new MeshBasicMaterial({
+    vertexColors: true,
+    side: BackSide,
+    fog: false,
+    depthWrite: false,
+    toneMapped: false,
+    dithering: true,
+  })
   return { geometry, material }
 }
 

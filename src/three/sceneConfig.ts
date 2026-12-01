@@ -130,6 +130,9 @@ export const HALO = { position: [0, 6, -18], size: 60, opacity: 0.3 } as const
 /** Low layers of mist hugging the floor, so the air is thickest near the ground */
 export const HAZE = { heights: [0.15, 0.5], radius: 30, opacity: 0.035 } as const
 
+/** The colour at the horizon, shared by the sky and the fog so the floor melts into the backdrop exactly */
+const HORIZON = '#f09538'
+
 /** The backdrop dome behind everything: amber at the horizon, deepening toward the top and bottom */
 export const SKY = {
   radius: 150,
@@ -137,7 +140,7 @@ export const SKY = {
   stops: [
     { at: 0, color: '#6b2e12' },
     { at: 0.42, color: '#d9822f' },
-    { at: 0.5, color: '#f59a3c' },
+    { at: 0.5, color: HORIZON },
     { at: 0.62, color: '#e87c2e' },
     { at: 0.8, color: '#c85a1e' },
     { at: 1, color: '#7a2f12' },
@@ -153,11 +156,11 @@ export const CHARACTER_URL = '/models/character.glb'
 /**
  * Warm, dusty palette. Change colours here; nothing else in the scene hard-codes one.
  * `groundPlate` tints the neutral baked floor texture, so it can change without a new bake.
- * `fog` should stay close to the sky's horizon colour so the floor melts into it.
+ * `sky` and `fog` both use the horizon colour, so the floor melts into the backdrop exactly.
  */
 export const PALETTE = {
-  sky: '#f09538',
-  fog: '#f09538',
+  sky: HORIZON,
+  fog: HORIZON,
   loaderBackground: '#140a06',
   groundPlate: '#6a5240',
   rockBase: '#1f1812',
