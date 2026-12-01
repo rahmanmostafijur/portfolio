@@ -1,13 +1,16 @@
 import type { RefObject } from 'react'
+import { ACESFilmicToneMapping } from 'three'
 import { Canvas } from '@react-three/fiber'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import BackGlow from '@/three/BackGlow'
 import Character from '@/three/Character'
 import DescentCamera from '@/three/descent/DescentCamera'
 import Dust from '@/three/dust/Dust'
+import FloorAtmosphere from '@/three/FloorAtmosphere'
 import Ground from '@/three/Ground'
 import Haze from '@/three/Haze'
 import Lights from '@/three/Lights'
+import PostEffects from '@/three/PostEffects'
 import Rock from '@/three/Rock'
 import { CAMERA, DESCENT, EXPOSURE, MAX_PIXEL_RATIO, PALETTE, ROCK_TOP_Y } from '@/three/sceneConfig'
 import SkyDome from '@/three/SkyDome'
@@ -29,6 +32,9 @@ export default function Scene3D({ progress, title }: Scene3DProps) {
 
   return (
     <Canvas
+      // PCFShadowMap, which three r187 blurs by the light's shadow radius: soft edges. (PCFSoftShadowMap,
+      // the older name for this, has been removed from three.)
+      shadows="percentage"
       dpr={[1, MAX_PIXEL_RATIO]}
       // 'never' stops the render loop entirely while the tab is hidden
       frameloop={isPageVisible ? 'always' : 'never'}
@@ -37,7 +43,8 @@ export default function Scene3D({ progress, title }: Scene3DProps) {
       onCreated={({ gl }) => {
         gl.toneMappingExposure = EXPOSURE
       }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      // Antialiasing is MSAA inside PostEffects' render target, so the canvas itself needs none
+      gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
     >
       <color attach="background" args={[PALETTE.sky]} />
       {/* The fog distances are animated by DescentCamera; these are where it starts */}
@@ -46,12 +53,14 @@ export default function Scene3D({ progress, title }: Scene3DProps) {
       <SkyDome />
       <Lights />
       <Ground />
+      <FloorAtmosphere progress={progress} />
       <Haze />
       <Well />
       <Rock />
       <Character position={[0, ROCK_TOP_Y, 0]} />
       <BackGlow progress={progress} />
       <Dust />
+      <PostEffects />
     </Canvas>
   )
 }
