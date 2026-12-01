@@ -6,7 +6,7 @@ import Dust from '@/three/dust/Dust'
 import Ground from '@/three/Ground'
 import Lights from '@/three/Lights'
 import Rock from '@/three/Rock'
-import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
+import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_TOP_Y } from '@/three/sceneConfig'
 import Well from '@/three/well/Well'
 
 /**
@@ -36,7 +36,7 @@ export default function Scene3D() {
       <Ground />
       <Well />
       <Rock />
-      <Character position={[0, ROCK_OPTIONS.height, 0]} />
+      <Character position={[0, ROCK_TOP_Y, 0]} />
       <BackGlow />
       <Dust />
     </Canvas>
