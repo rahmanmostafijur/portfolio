@@ -1,25 +1,26 @@
 import { Canvas } from '@react-three/fiber'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import CameraRig from '@/three/CameraRig'
-import Mountain from '@/three/Mountain'
 import PlaceholderCharacter from '@/three/PlaceholderCharacter'
-import { CAMERA, FOG, MAX_PIXEL_RATIO, MOUNTAIN_OPTIONS, PALETTE } from '@/three/sceneConfig'
+import Rock from '@/three/Rock'
+import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
 
 function Lights() {
   return (
     <>
-      <hemisphereLight args={[PALETTE.skyLight, PALETTE.groundLight, 0.9]} />
-      <directionalLight color={PALETTE.sun} intensity={2.4} position={[30, 40, 20]} />
+      <hemisphereLight args={[PALETTE.fillSky, PALETTE.fillGround, 0.6]} />
+      {/* The strong orange light sits behind the character and shines toward the camera */}
+      <directionalLight color={PALETTE.backLight} intensity={5} position={[0, 8, -14]} />
+      <directionalLight color={PALETTE.frontFill} intensity={0.7} position={[3, 6, 12]} />
     </>
   )
 }
 
-/** A wide disc under the mountain; the fog fades its far edge into the sky. */
+/** Temporary flat floor; replaced by the cracked ground in the next commit. */
 function Ground() {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-      <circleGeometry args={[220, 48]} />
-      <meshStandardMaterial color={PALETTE.ground} roughness={1} />
+      <circleGeometry args={[60, 48]} />
+      <meshStandardMaterial color={PALETTE.groundDust} roughness={1} />
     </mesh>
   )
 }
@@ -40,17 +41,17 @@ export default function Scene3D() {
         fov: CAMERA.fov,
         near: CAMERA.near,
         far: CAMERA.far,
-        position: [0, CAMERA.height, CAMERA.orbitRadius],
+        position: [...CAMERA.finalPosition],
       }}
+      onCreated={({ camera }) => camera.lookAt(...CAMERA.finalTarget)}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <color attach="background" args={[PALETTE.sky]} />
-      <fog attach="fog" args={[PALETTE.sky, FOG.near, FOG.far]} />
+      <fog attach="fog" args={[PALETTE.fog, FOG.near, FOG.far]} />
       <Lights />
       <Ground />
-      <Mountain />
-      <PlaceholderCharacter position={[0, MOUNTAIN_OPTIONS.height, 0]} />
-      <CameraRig />
+      <Rock />
+      <PlaceholderCharacter position={[0, ROCK_OPTIONS.height, 0]} />
     </Canvas>
   )
 }

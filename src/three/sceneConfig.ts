@@ -1,17 +1,19 @@
 // Every tunable number and colour of the 3D scene lives here, so the look can be adjusted
 // in one place. This file must stay free of three.js imports: it is also used by the loader,
 // which ships in the main bundle.
-import type { MountainOptions } from '@/three/mountain/generateMountain'
+import type { RockOptions } from '@/three/rock/generateRock'
 
-export const MOUNTAIN_OPTIONS: MountainOptions = {
-  seed: 7,
-  radius: 28,
-  height: 14,
-  rings: 16,
-  segments: 28,
-  plateauRadius: 0.03,
-  ringSpacingPower: 1.4,
-  noiseAmplitude: 0.35,
+/** The boulder the character stands on: a convex body with a flat top, in world units */
+export const ROCK_OPTIONS: RockOptions = {
+  seed: 11,
+  radius: 3.4,
+  height: 1.5,
+  rings: 6,
+  segments: 13,
+  plateauRadius: 0.38,
+  ringSpacingPower: 1,
+  slopeFalloff: 0.55,
+  noiseAmplitude: 0.45,
 }
 
 /** Retina screens render at most 2x; 3x phones would cost 2.25x more pixels for no visible gain */
@@ -20,30 +22,34 @@ export const MAX_PIXEL_RATIO = 2
 export const CAMERA = {
   fov: 45,
   near: 0.1,
-  far: 400,
-  /** Distance from the mountain axis */
-  orbitRadius: 66,
-  height: 26,
-  /** Height of the point the camera looks at */
-  targetY: 6,
-  /** Radians per second; one lap takes about two minutes */
-  orbitSpeed: 0.05,
+  far: 200,
+  /** Eye-level framing on the character, with the screens curving around and above */
+  finalPosition: [0, 3.4, 8.5],
+  finalTarget: [0, 5.2, 0],
 } as const
 
-export const FOG = { near: 70, far: 200 } as const
+export const FOG = { near: 8, far: 70 } as const
 
-/** Scales the placeholder up so it reads at orbit distance; the real model gets its own sizing */
-export const CHARACTER_SCALE = 1.5
+/** Standing height of the character, in world units. The placeholder is scaled to match. */
+export const CHARACTER_HEIGHT = 2.7
 
+/** Warm, dusty palette. Change colours here; nothing else in the scene hard-codes one. */
 export const PALETTE = {
-  sky: '#141733',
-  ground: '#1b2040',
-  grass: '#2f6b57',
-  rock: '#6c7090',
-  snow: '#f4f6ff',
-  sun: '#ffd9b0',
-  skyLight: '#8fa0ff',
-  groundLight: '#1a1d3a',
-  characterBody: '#8b5cf6',
+  sky: '#1d0e07',
+  fog: '#1d0e07',
+  groundDust: '#9a6a45',
+  groundCrack: '#24130a',
+  rockBase: '#2e1c12',
+  rockTop: '#7d5334',
+  backLight: '#ff7a2e',
+  frontFill: '#ffd2a8',
+  fillSky: '#7a4224',
+  fillGround: '#1d0e07',
+  glow: '#ff8c3a',
+  dust: '#ffcf9a',
+  wall: '#1f130c',
+  frame: '#120a06',
+  screen: '#32201a',
+  characterBody: '#3d5a80',
   characterHead: '#f2c9a5',
 } as const

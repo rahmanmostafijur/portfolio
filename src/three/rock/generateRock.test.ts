@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { generateMountain, type MountainOptions } from '@/three/mountain/generateMountain'
+import { generateRock, type RockOptions } from '@/three/rock/generateRock'
 
-const options: MountainOptions = {
+const options: RockOptions = {
   seed: 7,
   radius: 28,
   height: 14,
@@ -9,10 +9,11 @@ const options: MountainOptions = {
   segments: 28,
   plateauRadius: 0.03,
   ringSpacingPower: 1.4,
+  slopeFalloff: 1.5,
   noiseAmplitude: 0.35,
 }
 
-const withOptions = (overrides: Partial<MountainOptions>): MountainOptions => ({
+const withOptions = (overrides: Partial<RockOptions>): RockOptions => ({
   ...options,
   ...overrides,
 })
@@ -20,8 +21,8 @@ const withOptions = (overrides: Partial<MountainOptions>): MountainOptions => ({
 const vertexCount = 1 + options.rings * options.segments
 const triangleCount = options.segments + (options.rings - 1) * options.segments * 2
 
-describe('generateMountain', () => {
-  const mesh = generateMountain(options)
+describe('generateRock', () => {
+  const mesh = generateRock(options)
 
   test('creates one vertex per grid point plus the centre', () => {
     expect(mesh.positions).toHaveLength(vertexCount * 3)
@@ -42,19 +43,19 @@ describe('generateMountain', () => {
   })
 
   test('is deterministic for the same seed', () => {
-    const again = generateMountain(options)
+    const again = generateRock(options)
     expect(again.positions).toEqual(mesh.positions)
     expect(again.indices).toEqual(mesh.indices)
   })
 
   test('changes shape for a different seed', () => {
-    const other = generateMountain(withOptions({ seed: 8 }))
+    const other = generateRock(withOptions({ seed: 8 }))
     expect(other.positions).not.toEqual(mesh.positions)
   })
 
   test('puts the highest point at the centre, at exactly the requested height', () => {
     const ys = Array.from({ length: vertexCount }, (_, i) => mesh.positions[i * 3 + 1])
-    expect(mesh.peakHeight).toBe(options.height)
+    expect(mesh.topHeight).toBe(options.height)
     expect(ys[0]).toBe(options.height)
     expect(Math.max(...ys)).toBe(options.height)
   })
@@ -94,6 +95,12 @@ describe('generateMountain', () => {
     }
   })
 
+  test('a lower slope falloff gives a fuller, more convex body', () => {
+    const meanRatio = (m: { heightRatio: Float32Array }): number =>
+      m.heightRatio.reduce((sum, ratio) => sum + ratio, 0) / m.heightRatio.length
+    expect(meanRatio(generateRock(withOptions({ slopeFalloff: 0.5 })))).toBeGreaterThan(meanRatio(mesh))
+  })
+
   test('winds every triangle so it faces upward', () => {
     const { positions, indices } = mesh
     for (let t = 0; t < indices.length; t += 3) {
@@ -110,11 +117,12 @@ describe('generateMountain', () => {
   test.each([
     ['too few rings', { rings: 1 }],
     ['too few segments', { segments: 2 }],
-    ['a plateau as wide as the mountain', { plateauRadius: 1 }],
+    ['a plateau as wide as the rock', { plateauRadius: 1 }],
     ['a non-positive radius', { radius: 0 }],
     ['a non-positive height', { height: -3 }],
+    ['a non-positive slope falloff', { slopeFalloff: 0 }],
     ['ring spacing that shrinks outward (jitter could cross rings)', { ringSpacingPower: 0.5 }],
   ])('rejects %s', (_label, overrides) => {
-    expect(() => generateMountain(withOptions(overrides))).toThrow()
+    expect(() => generateRock(withOptions(overrides))).toThrow()
   })
 })

@@ -1,14 +1,16 @@
-// Builds a low-poly mountain as plain typed arrays. It has no three.js import on purpose:
+// Builds a low-poly rock as plain typed arrays. It has no three.js import on purpose:
 // the geometry is just numbers, so it can be unit-tested in Node and fed to any renderer.
 //
 // Layout: a polar grid. Vertex 0 is the summit; ring k (1..rings) holds `segments` vertices.
-// Height = a smooth cone profile with a flat summit, plus seeded noise that fades out at the
-// summit (so the character has flat ground) and at the rim (so the mountain meets the ground cleanly).
+// Height = a profile curve with a flat summit (a cone for `slopeFalloff` above 1, a convex
+// boulder with steep flanks below 1), plus seeded noise that fades out at the summit (so the
+// character has flat ground) and at the rim (so the rock meets the ground cleanly).
+import { clamp01, fractalNoise, hash01, smoothstep } from '@/three/procedural/noise'
 
-export interface MountainOptions {
-  /** Same seed, same mountain */
+export interface RockOptions {
+  /** Same seed, same rock */
   seed: number
-  /** Ground radius of the mountain, in world units */
+  /** Ground radius of the rock, in world units */
   radius: number
   /** Summit height, in world units */
   height: number
@@ -18,24 +20,24 @@ export interface MountainOptions {
   plateauRadius: number
   /** Above 1 packs the rings closer together near the summit, where detail matters most */
   ringSpacingPower: number
+  /** Profile curve exponent: above 1 narrows into a concave cone, below 1 swells into a convex boulder */
+  slopeFalloff: number
   /** Noise strength as a fraction of `height` */
   noiseAmplitude: number
 }
 
-export interface MountainMesh {
+export interface RockMesh {
   /** x, y, z per vertex */
   positions: Float32Array
   /** Three vertex indices per triangle, wound counter-clockwise seen from above */
   indices: Uint32Array
   /** Vertex height divided by summit height (0..1), used to colour snow, rock and grass */
   heightRatio: Float32Array
-  peakHeight: number
+  topHeight: number
 }
 
 const MIN_RINGS = 2
 const MIN_SEGMENTS = 3
-/** How quickly the cone narrows; above 1 gives concave, mountain-like slopes */
-const SLOPE_FALLOFF = 1.5
 /** Noise features per world unit of the first octave */
 const NOISE_FREQUENCY = 0.09
 const NOISE_OCTAVES = 3
@@ -44,58 +46,16 @@ const JITTER = 0.5
 /** Fraction of the slope (from the summit rim) over which the noise fades in */
 const NOISE_FADE_IN = 0.25
 
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value))
-
-const smoothstep = (edge0: number, edge1: number, value: number): number => {
-  const t = clamp01((value - edge0) / (edge1 - edge0))
-  return t * t * (3 - 2 * t)
-}
-
-/** Deterministic hash of an integer lattice point to a number in [0, 1) */
-function hash01(x: number, y: number, seed: number): number {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1274126177)) | 0
-  h = Math.imul(h ^ (h >>> 13), 1103515245)
-  h ^= h >>> 16
-  return (h >>> 0) / 4294967296
-}
-
-/** Smoothly interpolated random values on an integer lattice */
-function valueNoise(x: number, y: number, seed: number): number {
-  const ix = Math.floor(x)
-  const iy = Math.floor(y)
-  const fx = x - ix
-  const fy = y - iy
-  const sx = fx * fx * (3 - 2 * fx)
-  const sy = fy * fy * (3 - 2 * fy)
-  const top = hash01(ix, iy, seed) * (1 - sx) + hash01(ix + 1, iy, seed) * sx
-  const bottom = hash01(ix, iy + 1, seed) * (1 - sx) + hash01(ix + 1, iy + 1, seed) * sx
-  return top * (1 - sy) + bottom * sy
-}
-
-/** Layers of value noise at doubling frequency, normalised to [0, 1] */
-function fractalNoise(x: number, y: number, seed: number): number {
-  let sum = 0
-  let amplitude = 1
-  let total = 0
-  let frequency = NOISE_FREQUENCY
-  for (let octave = 0; octave < NOISE_OCTAVES; octave++) {
-    sum += amplitude * valueNoise(x * frequency, y * frequency, seed + octave)
-    total += amplitude
-    amplitude *= 0.5
-    frequency *= 2
-  }
-  return sum / total
-}
-
-function assertValid(options: MountainOptions): void {
-  const { radius, height, rings, segments, plateauRadius, ringSpacingPower, noiseAmplitude } = options
-  if (!(radius > 0)) throw new Error('Mountain radius must be positive')
-  if (!(height > 0)) throw new Error('Mountain height must be positive')
+function assertValid(options: RockOptions): void {
+  const { radius, height, rings, segments, plateauRadius, ringSpacingPower, slopeFalloff, noiseAmplitude } =
+    options
+  if (!(radius > 0)) throw new Error('Rock radius must be positive')
+  if (!(height > 0)) throw new Error('Rock height must be positive')
   if (!Number.isInteger(rings) || rings < MIN_RINGS) {
-    throw new Error(`Mountain needs at least ${MIN_RINGS} rings`)
+    throw new Error(`Rock needs at least ${MIN_RINGS} rings`)
   }
   if (!Number.isInteger(segments) || segments < MIN_SEGMENTS) {
-    throw new Error(`Mountain needs at least ${MIN_SEGMENTS} segments`)
+    throw new Error(`Rock needs at least ${MIN_SEGMENTS} segments`)
   }
   if (!(plateauRadius >= 0 && plateauRadius < 1)) {
     throw new Error('Plateau radius must be a fraction below 1')
@@ -103,23 +63,24 @@ function assertValid(options: MountainOptions): void {
   // Below 1 the gaps shrink outward, and a ring's jitter could then carry it past its neighbour
   // and flip triangles. At 1 or more every ring sits farther from its inner neighbour than it jitters.
   if (!(ringSpacingPower >= 1)) throw new Error('Ring spacing power must be at least 1')
+  if (!(slopeFalloff > 0)) throw new Error('Slope falloff must be positive')
   if (!(noiseAmplitude >= 0)) throw new Error('Noise amplitude cannot be negative')
 }
 
 /** Ground radius of every ring, innermost first; the last one is exactly `radius` */
-function ringRadii(options: MountainOptions): number[] {
+function ringRadii(options: RockOptions): number[] {
   const { radius, rings, ringSpacingPower } = options
   return Array.from({ length: rings }, (_, i) => Math.pow((i + 1) / rings, ringSpacingPower) * radius)
 }
 
-function heightAt(options: MountainOptions, x: number, z: number, t: number): number {
-  const { seed, height, plateauRadius, noiseAmplitude } = options
+function heightAt(options: RockOptions, x: number, z: number, t: number): number {
+  const { seed, height, plateauRadius, slopeFalloff, noiseAmplitude } = options
   // 0 on the flat summit, 1 at the rim
   const slope = clamp01((t - plateauRadius) / (1 - plateauRadius))
-  const base = height * Math.pow(1 - slope, SLOPE_FALLOFF)
+  const base = height * Math.pow(1 - slope, slopeFalloff)
   // Zero noise on the summit and at the rim, strongest in between
   const noiseWeight = smoothstep(0, NOISE_FADE_IN, slope) * (1 - slope)
-  const noise = (fractalNoise(x, z, seed) - 0.5) * 2 * noiseAmplitude * height * noiseWeight
+  const noise = (fractalNoise(x, z, seed, NOISE_FREQUENCY, NOISE_OCTAVES) - 0.5) * 2 * noiseAmplitude * height * noiseWeight
   return Math.min(height, Math.max(0, base + noise))
 }
 
@@ -152,7 +113,7 @@ function buildIndices(rings: number, segments: number): Uint32Array {
   return indices
 }
 
-export function generateMountain(options: MountainOptions): MountainMesh {
+export function generateRock(options: RockOptions): RockMesh {
   assertValid(options)
   const { seed, radius, height, rings, segments } = options
 
@@ -191,5 +152,5 @@ export function generateMountain(options: MountainOptions): MountainMesh {
     }
   }
 
-  return { positions, indices: buildIndices(rings, segments), heightRatio, peakHeight: height }
+  return { positions, indices: buildIndices(rings, segments), heightRatio, topHeight: height }
 }
