@@ -3,54 +3,52 @@ import { generateRock, type RockOptions } from '@/three/rock/generateRock'
 
 const options: RockOptions = {
   seed: 7,
-  radius: 28,
-  height: 14,
-  rings: 16,
-  segments: 28,
-  plateauRadius: 0.03,
-  ringSpacingPower: 1.4,
-  slopeFalloff: 1.5,
-  noiseAmplitude: 0.35,
+  radius: 3.4,
+  height: 1.5,
+  rings: 22,
+  segments: 56,
+  plateauRadius: 0.38,
+  ringSpacingPower: 1,
+  slopeFalloff: 0.55,
+  noiseAmplitude: 0.45,
+  detailAmplitude: 0.12,
+  silhouetteAmplitude: 0.2,
+  gullyDepth: 0.25,
+  uvScale: 3,
 }
 
-const withOptions = (overrides: Partial<RockOptions>): RockOptions => ({
-  ...options,
-  ...overrides,
-})
+const withOptions = (overrides: Partial<RockOptions>): RockOptions => ({ ...options, ...overrides })
 
 const vertexCount = 1 + options.rings * options.segments
 const triangleCount = options.segments + (options.rings - 1) * options.segments * 2
+const meanRatio = (m: { heightRatio: Float32Array }): number =>
+  m.heightRatio.reduce((sum, ratio) => sum + ratio, 0) / m.heightRatio.length
 
 describe('generateRock', () => {
   const mesh = generateRock(options)
+  const distanceOf = (i: number): number => Math.hypot(mesh.positions[i * 3], mesh.positions[i * 3 + 2])
 
-  test('creates one vertex per grid point plus the centre', () => {
+  test('creates one vertex per grid point plus the centre, with a normal and UV for each', () => {
     expect(mesh.positions).toHaveLength(vertexCount * 3)
+    expect(mesh.normals).toHaveLength(vertexCount * 3)
+    expect(mesh.uvs).toHaveLength(vertexCount * 2)
     expect(mesh.heightRatio).toHaveLength(vertexCount)
   })
 
-  test('creates the expected number of triangles', () => {
+  test('creates the expected number of triangles, referencing only existing vertices', () => {
     expect(mesh.indices).toHaveLength(triangleCount * 3)
-  })
-
-  test('only references vertices that exist', () => {
     expect(Math.max(...mesh.indices)).toBeLessThan(vertexCount)
   })
 
   test('produces finite numbers only', () => {
-    expect([...mesh.positions].every(Number.isFinite)).toBe(true)
-    expect([...mesh.heightRatio].every(Number.isFinite)).toBe(true)
+    for (const array of [mesh.positions, mesh.normals, mesh.uvs, mesh.heightRatio]) {
+      expect([...array].every(Number.isFinite)).toBe(true)
+    }
   })
 
-  test('is deterministic for the same seed', () => {
-    const again = generateRock(options)
-    expect(again.positions).toEqual(mesh.positions)
-    expect(again.indices).toEqual(mesh.indices)
-  })
-
-  test('changes shape for a different seed', () => {
-    const other = generateRock(withOptions({ seed: 8 }))
-    expect(other.positions).not.toEqual(mesh.positions)
+  test('is deterministic for the same seed and changes shape for another', () => {
+    expect(generateRock(options).positions).toEqual(mesh.positions)
+    expect(generateRock(withOptions({ seed: 8 })).positions).not.toEqual(mesh.positions)
   })
 
   test('puts the highest point at the centre, at exactly the requested height', () => {
@@ -58,36 +56,39 @@ describe('generateRock', () => {
     expect(mesh.topHeight).toBe(options.height)
     expect(ys[0]).toBe(options.height)
     expect(Math.max(...ys)).toBe(options.height)
-  })
-
-  test('never dips below the base plane', () => {
-    const ys = Array.from({ length: vertexCount }, (_, i) => mesh.positions[i * 3 + 1])
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0)
   })
 
-  test('keeps a flat top wide enough to stand on', () => {
-    const flatRadius = options.plateauRadius * options.radius
+  test('keeps a flat top wide enough to stand on, whatever the roughness', () => {
+    const flatRadius = options.plateauRadius * options.radius * 0.95
     const flat: number[] = []
-    for (let i = 0; i < vertexCount; i++) {
-      const x = mesh.positions[i * 3]
-      const z = mesh.positions[i * 3 + 2]
-      if (Math.hypot(x, z) <= flatRadius) flat.push(mesh.positions[i * 3 + 1])
-    }
-    // The centre plus at least the whole first ring
+    for (let i = 0; i < vertexCount; i++) if (distanceOf(i) <= flatRadius) flat.push(mesh.positions[i * 3 + 1])
     expect(flat.length).toBeGreaterThan(options.segments)
     expect(flat.every((y) => y === options.height)).toBe(true)
   })
 
-  test('ends in a clean circle at ground level', () => {
-    const firstOuter = 1 + (options.rings - 1) * options.segments
-    for (let j = 0; j < options.segments; j++) {
-      const i = firstOuter + j
+  test('ends at ground level along an eroded, non-circular outline', () => {
+    const firstRim = 1 + (options.rings - 1) * options.segments
+    const rim = Array.from({ length: options.segments }, (_, j) => firstRim + j)
+    for (const i of rim) {
       expect(mesh.positions[i * 3 + 1]).toBe(0)
-      expect(Math.hypot(mesh.positions[i * 3], mesh.positions[i * 3 + 2])).toBeCloseTo(options.radius, 5)
+      expect(distanceOf(i)).toBeGreaterThanOrEqual(options.radius * (1 - options.silhouetteAmplitude) - 1e-6)
+      expect(distanceOf(i)).toBeLessThanOrEqual(options.radius * (1 + options.silhouetteAmplitude) + 1e-6)
+    }
+    const distances = rim.map(distanceOf)
+    expect(Math.max(...distances) - Math.min(...distances)).toBeGreaterThan(options.radius * 0.1)
+  })
+
+  test('is a clean circle when the silhouette amplitude is zero', () => {
+    const round = generateRock(withOptions({ silhouetteAmplitude: 0 }))
+    const firstRim = 1 + (options.rings - 1) * options.segments
+    for (let j = 0; j < options.segments; j++) {
+      const i = firstRim + j
+      expect(Math.hypot(round.positions[i * 3], round.positions[i * 3 + 2])).toBeCloseTo(options.radius, 5)
     }
   })
 
-  test('reports height as a 0..1 ratio of the peak', () => {
+  test('reports height as a 0..1 ratio of the top', () => {
     for (let i = 0; i < vertexCount; i++) {
       expect(mesh.heightRatio[i]).toBeGreaterThanOrEqual(0)
       expect(mesh.heightRatio[i]).toBeLessThanOrEqual(1)
@@ -95,10 +96,30 @@ describe('generateRock', () => {
     }
   })
 
+  test('has unit-length normals that all point upward, for smooth shading', () => {
+    for (let i = 0; i < vertexCount; i++) {
+      const [x, y, z] = [mesh.normals[i * 3], mesh.normals[i * 3 + 1], mesh.normals[i * 3 + 2]]
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1, 3)
+      expect(y).toBeGreaterThan(0)
+    }
+  })
+
+  test('maps the centre to the middle of the texture', () => {
+    expect([mesh.uvs[0], mesh.uvs[1]]).toEqual([0.5, 0.5])
+  })
+
   test('a lower slope falloff gives a fuller, more convex body', () => {
-    const meanRatio = (m: { heightRatio: Float32Array }): number =>
-      m.heightRatio.reduce((sum, ratio) => sum + ratio, 0) / m.heightRatio.length
-    expect(meanRatio(generateRock(withOptions({ slopeFalloff: 0.5 })))).toBeGreaterThan(meanRatio(mesh))
+    expect(meanRatio(generateRock(withOptions({ slopeFalloff: 0.3 })))).toBeGreaterThan(meanRatio(mesh))
+  })
+
+  test('gullies cut the flanks lower than a smooth rock', () => {
+    expect(meanRatio(generateRock(withOptions({ gullyDepth: 0.6 })))).toBeLessThan(meanRatio(generateRock(withOptions({ gullyDepth: 0 }))))
+  })
+
+  test('fine detail changes the surface', () => {
+    expect(generateRock(withOptions({ detailAmplitude: 0.3 })).positions).not.toEqual(
+      generateRock(withOptions({ detailAmplitude: 0 })).positions,
+    )
   })
 
   test('winds every triangle so it faces upward', () => {
@@ -122,6 +143,10 @@ describe('generateRock', () => {
     ['a non-positive height', { height: -3 }],
     ['a non-positive slope falloff', { slopeFalloff: 0 }],
     ['ring spacing that shrinks outward (jitter could cross rings)', { ringSpacingPower: 0.5 }],
+    ['a silhouette wobble too large to keep the rings in order', { silhouetteAmplitude: 0.5 }],
+    ['negative detail', { detailAmplitude: -0.1 }],
+    ['gullies as deep as the rock', { gullyDepth: 1 }],
+    ['a non-positive texture scale', { uvScale: 0 }],
   ])('rejects %s', (_label, overrides) => {
     expect(() => generateRock(withOptions(overrides))).toThrow()
   })
