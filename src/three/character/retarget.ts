@@ -99,7 +99,11 @@ export function crossfadeLoop(values: ArrayLike<number>, stride: number, blendFr
     }
     const partner = index - kept
     if (stride === 4) {
-      Quaternion.slerpFlat(result, j * 4, source, index * 4, source, partner * 4, weight)
+      // Slerp takes the shortest arc between the two orientations
+      new Quaternion()
+        .fromArray(source, index * 4)
+        .slerp(new Quaternion().fromArray(source, partner * 4), weight)
+        .toArray(result, j * 4)
     } else {
       for (let k = 0; k < stride; k++) {
         const from = source[index * stride + k]
