@@ -1,30 +1,37 @@
 import { useEffect, useMemo } from 'react'
-import { AdditiveBlending, CanvasTexture } from 'three'
-import { GLOW, PALETTE } from '@/three/sceneConfig'
+import { AdditiveBlending, type Texture } from 'three'
+import { GLOW, HALO, PALETTE } from '@/three/sceneConfig'
+import { createGlowTexture } from '@/three/textures/glowTexture'
 
-const TEXTURE_SIZE = 256
+interface GlowSpriteProps {
+  texture: Texture
+  position: readonly [number, number, number]
+  size: number
+  opacity: number
+  color: string
+}
 
-/** A white disc that fades smoothly to transparent at its edge; the material tints it. */
-function createGlowTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = TEXTURE_SIZE
-  canvas.height = TEXTURE_SIZE
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Could not create a 2D canvas for the glow texture')
-
-  const half = TEXTURE_SIZE / 2
-  const gradient = context.createRadialGradient(half, half, 0, half, half, half)
-  gradient.addColorStop(0, 'rgba(255,255,255,1)')
-  gradient.addColorStop(0.35, 'rgba(255,255,255,0.35)')
-  gradient.addColorStop(1, 'rgba(255,255,255,0)')
-  context.fillStyle = gradient
-  context.fillRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE)
-  return new CanvasTexture(canvas)
+/** A soft halo that always faces the camera and adds light instead of covering what is behind it. */
+function GlowSprite({ texture, position, size, opacity, color }: GlowSpriteProps) {
+  return (
+    <sprite position={[...position]} scale={[size, size, 1]}>
+      <spriteMaterial
+        map={texture}
+        color={color}
+        opacity={opacity}
+        blending={AdditiveBlending}
+        transparent
+        depthWrite={false}
+        fog={false}
+      />
+    </sprite>
+  )
 }
 
 /**
- * Soft warm halo behind the character. A sprite always faces the camera, so it keeps working
- * when the camera moves. It adds light instead of covering, so the screens behind still show.
+ * Two glows behind the character. A tight one right behind him outlines him in light. A huge one
+ * far behind the screens is hidden by the panels but shines through every gap between them, so the
+ * gaps read as light rather than as holes.
  */
 export default function BackGlow() {
   const texture = useMemo(() => createGlowTexture(), [])
@@ -32,16 +39,9 @@ export default function BackGlow() {
   useEffect(() => () => texture.dispose(), [texture])
 
   return (
-    <sprite position={[...GLOW.position]} scale={[GLOW.size, GLOW.size, 1]}>
-      <spriteMaterial
-        map={texture}
-        color={PALETTE.glow}
-        opacity={GLOW.opacity}
-        blending={AdditiveBlending}
-        transparent
-        depthWrite={false}
-        fog={false}
-      />
-    </sprite>
+    <>
+      <GlowSprite texture={texture} position={HALO.position} size={HALO.size} opacity={HALO.opacity} color={PALETTE.halo} />
+      <GlowSprite texture={texture} position={GLOW.position} size={GLOW.size} opacity={GLOW.opacity} color={PALETTE.glow} />
+    </>
   )
 }

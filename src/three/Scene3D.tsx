@@ -4,9 +4,11 @@ import BackGlow from '@/three/BackGlow'
 import Character from '@/three/Character'
 import Dust from '@/three/dust/Dust'
 import Ground from '@/three/Ground'
+import Haze from '@/three/Haze'
 import Lights from '@/three/Lights'
 import Rock from '@/three/Rock'
 import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_TOP_Y } from '@/three/sceneConfig'
+import SkyDome from '@/three/SkyDome'
 import Well from '@/three/well/Well'
 
 /**
@@ -32,8 +34,10 @@ export default function Scene3D() {
     >
       <color attach="background" args={[PALETTE.sky]} />
       <fog attach="fog" args={[PALETTE.fog, FOG.near, FOG.far]} />
+      <SkyDome />
       <Lights />
       <Ground />
+      <Haze />
       <Well />
       <Rock />
       <Character position={[0, ROCK_TOP_Y, 0]} />

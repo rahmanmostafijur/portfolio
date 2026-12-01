@@ -7,14 +7,10 @@ export interface WellShape {
   ringCount: number
   /** Screen width divided by height; 1.6 is 16:10 */
   aspect: number
-  /** Vertical space between neighbouring rings */
+  /** Clear vertical space between neighbouring rings, so light shows through */
   ringGap: number
   /** Space between the floor and the lowest ring */
   floorClearance: number
-  /** Wall height above the top ring */
-  topPadding: number
-  /** Width of the dark frame around each screen */
-  frameThickness: number
 }
 
 export interface WellDimensions {
@@ -23,18 +19,17 @@ export interface WellDimensions {
   screenHeight: number
   /** Height of the middle of each ring, lowest first */
   ringCenters: number[]
-  wallHeight: number
 }
 
 export function wellDimensions(spanDegrees: number, shape: WellShape): WellDimensions {
-  const { radius, ringCount, aspect, ringGap, floorClearance, topPadding, frameThickness } = shape
+  const { radius, ringCount, aspect, ringGap, floorClearance } = shape
   if (!(spanDegrees > 0)) throw new Error('Screen span must be positive')
   if (!(radius > 0)) throw new Error('Well radius must be positive')
   if (!(aspect > 0)) throw new Error('Screen aspect ratio must be positive')
   if (!Number.isInteger(ringCount) || ringCount < 1) throw new Error('The well needs a whole number of rings')
-  // Frames stick out on both sides of a screen, so neighbouring rings need room for two of them.
-  // Written as a negated >= so a NaN gap fails the check instead of slipping through.
-  if (!(ringGap >= frameThickness * 2)) throw new Error('The gap between rings is too small for the frames')
+  // Written as a negated comparison so a NaN gap fails instead of slipping through
+  if (!(ringGap > 0)) throw new Error('Rings need a clear gap between them')
+  if (!(floorClearance >= 0)) throw new Error('The lowest ring cannot sit below the floor')
 
   const screenWidth = radius * ((spanDegrees * Math.PI) / 180)
   const screenHeight = screenWidth / aspect
@@ -42,7 +37,6 @@ export function wellDimensions(spanDegrees: number, shape: WellShape): WellDimen
     { length: ringCount },
     (_, ring) => floorClearance + ring * (screenHeight + ringGap) + screenHeight / 2,
   )
-  const topOfLastRing = floorClearance + ringCount * screenHeight + (ringCount - 1) * ringGap
 
-  return { screenWidth, screenHeight, ringCenters, wallHeight: topOfLastRing + topPadding }
+  return { screenWidth, screenHeight, ringCenters }
 }

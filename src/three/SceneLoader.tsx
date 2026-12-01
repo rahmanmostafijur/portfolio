@@ -6,7 +6,7 @@ export default function SceneLoader() {
     <div
       role="status"
       className="absolute inset-0 flex items-center justify-center gap-3 text-sm text-white/80"
-      style={{ backgroundColor: PALETTE.sky }}
+      style={{ backgroundColor: PALETTE.loaderBackground }}
     >
       <span
         aria-hidden

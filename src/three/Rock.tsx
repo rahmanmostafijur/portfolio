@@ -10,7 +10,7 @@ const TOP_COLOR = new Color(PALETTE.rockTop)
 /** Where the rock meets the floor it takes on the floor's colour, so the join does not show as a seam */
 const FOOT_COLOR = new Color(PALETTE.groundPlate).multiplyScalar(0.4)
 /** World units above the floor line over which the rock blends into the floor colour */
-const FOOT_BLEND_HEIGHT = 0.35
+const FOOT_BLEND_HEIGHT = 0.2
 
 const ROCK_TEXTURES = { detail: { url: TEXTURES.rock.url, isColor: false, repeat: 1 } } as const
 

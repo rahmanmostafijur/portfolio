@@ -3,20 +3,20 @@
 // which ships in the main bundle, and by scripts/bake-textures.mjs.
 import type { RockOptions } from '@/three/rock/generateRock'
 
-/** The boulder the character stands on: a convex body with a flat top, in world units */
+/** The low, wide mound the character stands on: a gentle dome with a flat top, in world units */
 export const ROCK_OPTIONS: RockOptions = {
   seed: 11,
-  radius: 3.4,
-  height: 1.5,
+  radius: 4.8,
+  height: 0.7,
   rings: 22,
   segments: 56,
-  plateauRadius: 0.38,
+  plateauRadius: 0.4,
   ringSpacingPower: 1,
-  slopeFalloff: 0.55,
-  noiseAmplitude: 0.6,
-  detailAmplitude: 0.22,
+  slopeFalloff: 0.9,
+  noiseAmplitude: 0.5,
+  detailAmplitude: 0.25,
   silhouetteAmplitude: 0.2,
-  gullyDepth: 0.4,
+  gullyDepth: 0.3,
   uvScale: 3,
 }
 
@@ -24,7 +24,7 @@ export const ROCK_OPTIONS: RockOptions = {
 export const FLOOR_Y = -0.02
 
 /** How far the rock is sunk into the floor, so it grows out of the ground instead of sitting on it */
-export const ROCK_SINK = 0.3
+export const ROCK_SINK = 0.15
 
 /** Height of the flat top of the rock above the floor, where the character's feet go */
 export const ROCK_TOP_Y = ROCK_OPTIONS.height - ROCK_SINK
@@ -63,56 +63,83 @@ export const GROUND = {
 /** How strongly the rock's surface texture shows as relief */
 export const ROCK_BUMP_SCALE = 8
 
-/** The open cylinder lined with rings of curved screens */
+/** The ring of floating curved screens around the character */
 export const WELL = {
   shape: {
     radius: 11,
     ringCount: 3,
     /** 16:10, matching the project image size */
     aspect: 1.6,
-    ringGap: 0.35,
-    floorClearance: 1.2,
-    topPadding: 1.5,
-    frameThickness: 0.12,
+    /** Clear space between rings, so the glow behind shows through */
+    ringGap: 1,
+    /** Space under the lowest ring: it sits at the camera's eye level */
+    floorClearance: 0.25,
   },
   /** Widest a screen may be, in degrees of arc around the well */
   maxSpanDegrees: 45,
-  /** Share of its slot a screen fills; the rest is the gap between neighbours */
-  fill: 0.94,
+  /** Share of its slot a screen fills; the rest is the clear gap between neighbours */
+  fill: 0.88,
   /** Where the first screen of the lowest ring is centred: 180 is straight behind the character */
   startAngleDegrees: 180,
+  /** How much of the full angle toward the viewer each ring leans (0 flat, 1 aimed straight at the eye) */
+  tiltStrength: 0.5,
   /** Stand-in until profile.ts lists each project's real views */
   placeholderViewsPerProject: 3,
 } as const
 
+/** How the blank placeholder screens glow, so they read as lit screens rather than dark slabs */
+export const SCREEN = { emissiveIntensity: 0.7 } as const
+
 /** Retina screens render at most 2x; 3x phones would cost 2.25x more pixels for no visible gain */
 export const MAX_PIXEL_RATIO = 2
+
+/**
+ * Standing height of the character, in world units. At this camera distance he fills about half
+ * the viewport height: 2.7 / (2 * 6.5 * tan(22.5 degrees)) is about 0.5.
+ */
+export const CHARACTER_HEIGHT = 2.7
 
 export const CAMERA = {
   fov: 45,
   near: 0.1,
-  far: 200,
-  /** Eye-level framing on the character, with the screens curving around and above */
-  finalPosition: [0, 3.2, 9.5],
-  finalTarget: [0, 3.5, 0],
+  far: 400,
+  /** Knee-to-waist height, close in, looking slightly up at the character with the bottom ring behind him */
+  finalPosition: [0, 1.5, 6.5],
+  finalTarget: [0, 2, 0],
 } as const
 
-export const FOG = { near: 6, far: 48 } as const
+/** Distance haze in the glow's colour: the floor and far screens melt into amber instead of black */
+export const FOG = { near: 2, far: 30 } as const
 
 /**
- * Light strengths. The spot lights are in candela, so they fall off with distance: that is what
- * makes a warm pool around the rock that fades to near-black.
+ * Light strengths. The hemisphere light is the warm ambient fill; the spot lights are in candela,
+ * so they fall off with distance, which makes the pool of light around the rock.
  */
-export const LIGHTS = { fill: 0.1, pool: 1100, back: 420, front: 70 } as const
+export const LIGHTS = { fill: 0.8, pool: 700, back: 420, front: 90 } as const
 
-/** The soft halo behind the character */
-export const GLOW = { position: [0, 3.2, -3], size: 16, opacity: 0.7 } as const
+/** The close glow right behind the character, and the huge halo behind the screens that lights the gaps */
+export const GLOW = { position: [0, 2.2, -3], size: 20, opacity: 0.5 } as const
+export const HALO = { position: [0, 6, -18], size: 60, opacity: 0.35 } as const
 
-/** Floating motes of dust inside the well */
+/** Low layers of mist hugging the floor, so the air is thickest near the ground */
+export const HAZE = { heights: [0.15, 0.5], radius: 30, opacity: 0.035 } as const
+
+/** The backdrop dome behind everything: amber at the horizon, deepening toward the top and bottom */
+export const SKY = {
+  radius: 150,
+  /** Position 0 is straight down, 0.5 the horizon, 1 straight up */
+  stops: [
+    { at: 0, color: '#6b2e12' },
+    { at: 0.42, color: '#d9822f' },
+    { at: 0.5, color: '#f59a3c' },
+    { at: 0.62, color: '#e87c2e' },
+    { at: 0.8, color: '#c85a1e' },
+    { at: 1, color: '#7a2f12' },
+  ],
+} as const
+
+/** Floating motes of dust inside the ring */
 export const DUST = { count: 400, seed: 21, radius: 10, height: 18, size: 0.04 } as const
-
-/** Standing height of the character, in world units. The placeholder is scaled to match. */
-export const CHARACTER_HEIGHT = 2.7
 
 /** Where the character model is served from; until the file exists, the placeholder is shown */
 export const CHARACTER_URL = '/models/character.glb'
@@ -120,23 +147,26 @@ export const CHARACTER_URL = '/models/character.glb'
 /**
  * Warm, dusty palette. Change colours here; nothing else in the scene hard-codes one.
  * `groundPlate` tints the neutral baked floor texture, so it can change without a new bake.
+ * `fog` should stay close to the sky's horizon colour so the floor melts into it.
  */
 export const PALETTE = {
-  sky: '#050302',
-  fog: '#080503',
-  groundPlate: '#5a4636',
+  sky: '#f09538',
+  fog: '#f09538',
+  loaderBackground: '#140a06',
+  groundPlate: '#6a5240',
   rockBase: '#1f1812',
   rockTop: '#54463a',
   poolLight: '#ffb676',
   backLight: '#ff7a2e',
   frontFill: '#ffd2a8',
-  fillSky: '#7a4a2e',
-  fillGround: '#050302',
-  glow: '#ff8c3a',
+  fillSky: '#ffc27d',
+  fillGround: '#a85a28',
+  glow: '#ffa040',
+  halo: '#ffb24d',
+  haze: '#ffa650',
   dust: '#ffcf9a',
-  wall: '#1a100a',
-  frame: '#0c0705',
-  screen: '#3a261b',
+  screen: '#5e3b28',
+  screenGlow: '#a8683a',
   characterBody: '#3d5a80',
   characterHead: '#f2c9a5',
 } as const

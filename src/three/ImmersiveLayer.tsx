@@ -8,7 +8,7 @@ import SceneLoader from '@/three/SceneLoader'
 // three.js and React Three Fiber live in this chunk and are never fetched unless the layer mounts
 const Scene3D = lazy(() => import('@/three/Scene3D'))
 
-const SCENE_LABEL = 'Interactive 3D scene: a character standing on a rock at the bottom of a cylinder lined with project screens'
+const SCENE_LABEL = 'Interactive 3D scene: a character standing on a low mound, surrounded by rings of floating project screens'
 
 let cachedDecision: boolean | null = null
 
