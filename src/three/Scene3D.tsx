@@ -1,21 +1,13 @@
 import { Canvas } from '@react-three/fiber'
 import { usePageVisible } from '@/hooks/usePageVisible'
+import BackGlow from '@/three/BackGlow'
+import Dust from '@/three/dust/Dust'
 import Ground from '@/three/Ground'
+import Lights from '@/three/Lights'
 import PlaceholderCharacter from '@/three/PlaceholderCharacter'
 import Rock from '@/three/Rock'
-import Well from '@/three/well/Well'
 import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
-
-function Lights() {
-  return (
-    <>
-      <hemisphereLight args={[PALETTE.fillSky, PALETTE.fillGround, 0.6]} />
-      {/* The strong orange light sits behind the character and shines toward the camera */}
-      <directionalLight color={PALETTE.backLight} intensity={5} position={[0, 8, -14]} />
-      <directionalLight color={PALETTE.frontFill} intensity={0.7} position={[3, 6, 12]} />
-    </>
-  )
-}
+import Well from '@/three/well/Well'
 
 /**
  * Renderer, camera, lights and the objects in the scene. This is the lazy-loaded chunk:
@@ -45,6 +37,8 @@ export default function Scene3D() {
       <Well />
       <Rock />
       <PlaceholderCharacter position={[0, ROCK_OPTIONS.height, 0]} />
+      <BackGlow />
+      <Dust />
     </Canvas>
   )
 }
