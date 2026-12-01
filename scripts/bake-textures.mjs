@@ -16,10 +16,13 @@ import { createServer } from 'vite';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'public', 'textures');
 
+// Only used to load TypeScript modules, so skip the dev-server extras: no websocket (which clashes with
+// a running `npm run dev`) and no dependency scan
 const vite = await createServer({
   root,
   appType: 'custom',
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, ws: false },
+  optimizeDeps: { noDiscovery: true, include: [] },
   logLevel: 'error',
 });
 

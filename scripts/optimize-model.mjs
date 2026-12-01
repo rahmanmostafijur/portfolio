@@ -32,16 +32,21 @@ if (samePath(inputPath, output)) {
 }
 
 fs.mkdirSync(path.dirname(output), { recursive: true });
+// Written under a temporary name and renamed at the end, so an interrupted run never leaves a
+// truncated model where the site loads it from
+const temporary = path.join(path.dirname(output), 'character.tmp.glb');
 const result = spawnSync(
   process.execPath,
-  [cli, 'optimize', inputPath, output, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '1024'],
+  [cli, 'optimize', inputPath, temporary, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '1024'],
   { stdio: 'inherit' },
 );
 if (result.error) console.error(result.error.message);
 if (result.status !== 0) {
+  fs.rmSync(temporary, { force: true });
   console.error('Optimising the model failed.');
   process.exit(result.status ?? 1);
 }
+fs.renameSync(temporary, output);
 
 const kilobytes = (file) => (fs.statSync(file).size / 1024).toFixed(0);
 console.log(`${kilobytes(inputPath)} KB -> ${kilobytes(output)} KB  (${path.relative(root, output)})`);

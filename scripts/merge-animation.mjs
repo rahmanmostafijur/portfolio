@@ -27,7 +27,6 @@ const animationFile = path.join(sourceDir, 'looking-around.fbx');
 const mergedModel = path.join(sourceDir, 'character-idle.glb');
 
 const CLIP_NAME = 'Idle';
-const FRAMES_PER_SECOND = 30;
 /** Half a second of blending when the clip does not loop on its own */
 const BLEND_FRAMES = 15;
 const LOOP_TOLERANCE_DEGREES = 3;
@@ -40,7 +39,15 @@ for (const file of [originalModel, animationFile]) {
   }
 }
 
-const vite = await createServer({ root, appType: 'custom', server: { middlewareMode: true }, logLevel: 'error' });
+// Only used to load TypeScript modules, so skip the dev-server extras: no websocket (which clashes with
+// a running `npm run dev`) and no dependency scan
+const vite = await createServer({
+  root,
+  appType: 'custom',
+  server: { middlewareMode: true, ws: false },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  logLevel: 'error',
+});
 
 try {
   const retarget = await vite.ssrLoadModule('/src/three/character/retarget.ts');
@@ -69,7 +76,8 @@ try {
   const unmappedTracks = [];
   for (const track of clip.tracks) {
     const [boneName, property] = track.name.split('.');
-    if (!nodes.has(boneName)) {
+    // Only skeleton joints that exist in both files can be animated; anything else is reported
+    if (!joints.has(boneName) || !fbxBones.has(boneName)) {
       unmappedTracks.push(track.name);
       continue;
     }
@@ -111,6 +119,11 @@ try {
   const hips = nodes.get('Hips');
   const [restX, restY, restZ] = hips.getTranslation();
   const heightScale = restY / fbxBones.get('Hips').position.y;
+  // The two rigs were fitted to the same body, so their hips heights must be close; anything else
+  // means a units mismatch that would silently put the character underground or in the air
+  if (!Number.isFinite(heightScale) || heightScale < 0.5 || heightScale > 2) {
+    throw new Error(`Hips height ratio ${heightScale} looks wrong; check the units of the two files`);
+  }
   let hipsTranslation = retarget.flattenHipsTranslation(hipsPosition.values, restX, restZ, heightScale);
   console.log(`Hips height scale (avatar / FBX rig): ${heightScale.toFixed(4)}; horizontal travel removed`);
 
@@ -122,12 +135,13 @@ try {
     `Loop check: end differs from start by ${rotationMismatch.toFixed(2)} degrees and ${(heightMismatch * 1000).toFixed(1)} mm of hips height`,
   );
 
-  let times = Float32Array.from({ length: frameCount }, (_, i) => i / FRAMES_PER_SECOND);
+  // Use the clip's own keyframe times (starting from zero), so a clip made at another frame rate plays at the right speed
+  let times = Float32Array.from(hipsPosition.times, (time) => time - hipsPosition.times[0]);
   if (needsBlend) {
     for (const [name, values] of retargeted) retargeted.set(name, retarget.crossfadeLoop(values, 4, BLEND_FRAMES));
     hipsTranslation = retarget.crossfadeLoop(hipsTranslation, 3, BLEND_FRAMES);
     times = times.slice(0, frameCount - BLEND_FRAMES);
-    console.log(`Not seamless: blended the last ${BLEND_FRAMES} frames into the start (${times.length} frames, ${(times.length / FRAMES_PER_SECOND).toFixed(2)} s)`);
+    console.log(`Not seamless: blended the last ${BLEND_FRAMES} frames into the start (${times.length} frames, ${times[times.length - 1].toFixed(2)} s)`);
   } else {
     console.log('Already loops seamlessly: no blending needed');
   }
@@ -149,7 +163,10 @@ try {
   for (const [name, values] of retargeted) addChannel(nodes.get(name), 'rotation', values);
   addChannel(hips, 'translation', hipsTranslation);
 
-  await io.write(mergedModel, document);
+  // Written under a temporary name and renamed, so an interrupted run never leaves a truncated model
+  const temporaryModel = path.join(sourceDir, 'character-idle.tmp.glb');
+  await io.write(temporaryModel, document);
+  fs.renameSync(temporaryModel, mergedModel);
   console.log(`Merged: ${path.relative(root, mergedModel)} (${(fs.statSync(mergedModel).size / 1024).toFixed(0)} KB)`);
 } finally {
   await vite.close();
