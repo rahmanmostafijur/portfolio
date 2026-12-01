@@ -31,8 +31,10 @@ export function wellDimensions(spanDegrees: number, shape: WellShape): WellDimen
   if (!(spanDegrees > 0)) throw new Error('Screen span must be positive')
   if (!(radius > 0)) throw new Error('Well radius must be positive')
   if (!(aspect > 0)) throw new Error('Screen aspect ratio must be positive')
-  // Frames stick out on both sides of a screen, so neighbouring rings need room for two of them
-  if (ringGap < frameThickness * 2) throw new Error('The gap between rings is too small for the frames')
+  if (!Number.isInteger(ringCount) || ringCount < 1) throw new Error('The well needs a whole number of rings')
+  // Frames stick out on both sides of a screen, so neighbouring rings need room for two of them.
+  // Written as a negated >= so a NaN gap fails the check instead of slipping through.
+  if (!(ringGap >= frameThickness * 2)) throw new Error('The gap between rings is too small for the frames')
 
   const screenWidth = radius * ((spanDegrees * Math.PI) / 180)
   const screenHeight = screenWidth / aspect

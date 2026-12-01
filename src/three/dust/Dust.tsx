@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import type { BufferAttribute } from 'three'
+import { DynamicDrawUsage, type BufferAttribute } from 'three'
 import { useFrame } from '@react-three/fiber'
 import { advanceDust, createDust } from '@/three/dust/dustMotion'
 import { DUST, PALETTE } from '@/three/sceneConfig'
@@ -28,7 +28,12 @@ export default function Dust() {
   return (
     <points>
       <bufferGeometry>
-        <bufferAttribute ref={positionAttribute} attach="attributes-position" args={[field.positions, 3]} />
+        <bufferAttribute
+          ref={positionAttribute}
+          attach="attributes-position"
+          args={[field.positions, 3]}
+          usage={DynamicDrawUsage}
+        />
       </bufferGeometry>
       <pointsMaterial color={PALETTE.dust} size={DUST.size} sizeAttenuation transparent opacity={0.6} depthWrite={false} />
     </points>

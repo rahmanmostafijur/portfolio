@@ -27,6 +27,10 @@ function buildWell() {
     fill,
     startAngleDegrees,
   })
+  if (layout.conflicts.length > 0) {
+    // Not fatal: the well still renders, but the brief says a project must not sit next to itself
+    console.warn(`The well layout has ${layout.conflicts.length} neighbouring screens of the same project.`)
+  }
   const dimensions = wellDimensions(layout.spanDegrees, shape)
   const spanRadians = layout.spanDegrees * DEGREES_TO_RADIANS
   const frameAngle = shape.frameThickness / shape.radius

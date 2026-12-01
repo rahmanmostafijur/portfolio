@@ -17,12 +17,16 @@ if (!input) {
   process.exit(1);
 }
 
-const inputPath = path.resolve(input);
+// npm runs scripts from the project root; INIT_CWD is the folder the command was typed in,
+// so a relative path means what the person expects
+const inputPath = path.resolve(process.env.INIT_CWD ?? process.cwd(), input);
 if (!fs.existsSync(inputPath)) {
   console.error(`Source model not found: ${inputPath}`);
   process.exit(1);
 }
-if (inputPath === output) {
+// Windows paths are not case-sensitive, so compare them in lower case there
+const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+if (samePath(inputPath, output)) {
   console.error('The source must not be public/models/character.glb itself; keep your original elsewhere.');
   process.exit(1);
 }
@@ -33,6 +37,7 @@ const result = spawnSync(
   [cli, 'optimize', inputPath, output, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '1024'],
   { stdio: 'inherit' },
 );
+if (result.error) console.error(result.error.message);
 if (result.status !== 0) {
   console.error('Optimising the model failed.');
   process.exit(result.status ?? 1);

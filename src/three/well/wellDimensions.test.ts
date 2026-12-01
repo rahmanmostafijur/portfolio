@@ -43,6 +43,9 @@ describe('wellDimensions', () => {
     ['a non-positive span', () => wellDimensions(0, shape)],
     ['a non-positive radius', () => wellDimensions(36, { ...shape, radius: 0 })],
     ['a non-positive aspect', () => wellDimensions(36, { ...shape, aspect: 0 })],
+    ['no rings', () => wellDimensions(36, { ...shape, ringCount: 0 })],
+    ['a fractional ring count', () => wellDimensions(36, { ...shape, ringCount: 2.5 })],
+    ['a gap that is not a number', () => wellDimensions(36, { ...shape, ringGap: Number.NaN })],
   ])('rejects %s', (_label, build) => {
     expect(build).toThrow()
   })
