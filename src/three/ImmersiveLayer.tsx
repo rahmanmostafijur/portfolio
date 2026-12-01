@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { decideImmersive, resolveImmersiveMode } from '@/three/capability'
 import { readEnvironment } from '@/three/readEnvironment'
+import SceneErrorBoundary from '@/three/SceneErrorBoundary'
 import SceneLoader from '@/three/SceneLoader'
 
 // three.js and React Three Fiber live in this chunk and are never fetched unless the layer mounts
@@ -36,7 +37,10 @@ const getServerDecision = (): boolean => false
  * This does the job of a `mounted` flag set in an effect, without setState inside an effect.
  */
 export default function ImmersiveLayer() {
-  const isActive = useSyncExternalStore(subscribeToNothing, getClientDecision, getServerDecision)
+  const isAllowed = useSyncExternalStore(subscribeToNothing, getClientDecision, getServerDecision)
+  // Set if the chunk or the renderer fails; the layer then switches off and the 2D page returns
+  const [hasFailed, setHasFailed] = useState(false)
+  const isActive = isAllowed && !hasFailed
 
   // While the scene covers the page, keep the 2D page out of reach: no scrolling behind it and
   // no focus or screen-reader access to content the visitor cannot see. The HTML stays in the
@@ -57,10 +61,20 @@ export default function ImmersiveLayer() {
   if (!isActive) return null
 
   return createPortal(
-    <div role="img" aria-label={SCENE_LABEL} className="fixed inset-0 z-[1000]">
-      <Suspense fallback={<SceneLoader />}>
-        <Scene3D />
-      </Suspense>
+    <div className="fixed inset-0 z-[1000]">
+      <SceneErrorBoundary
+        onError={(error) => {
+          console.error('3D scene failed to start; showing the regular page instead.', error)
+          setHasFailed(true)
+        }}
+      >
+        <Suspense fallback={<SceneLoader />}>
+          {/* The label sits here, not on the outer wrapper, so the loader's status stays announced */}
+          <div role="img" aria-label={SCENE_LABEL} className="absolute inset-0">
+            <Scene3D />
+          </div>
+        </Suspense>
+      </SceneErrorBoundary>
     </div>,
     document.body,
   )
