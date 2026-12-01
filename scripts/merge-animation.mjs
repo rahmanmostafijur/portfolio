@@ -3,7 +3,8 @@
 //
 // Source files stay in source-models/ (ignored by git):
 //   character-original.glb   the avatar as exported (kept untouched)
-//   looking-around.fbx       the Mixamo clip
+//   <a Mixamo clip>.fbx      named by CHARACTER_ANIMATION.sourceFile in src/three/sceneConfig.ts
+//                            (or by the first command-line argument)
 //   character-idle.glb       the avatar with the clip merged in (written here, then compressed)
 //
 // What it does to the clip:
@@ -12,7 +13,7 @@
 //  - makes it play in place: hips keep their height and rotation, but not their drift across the floor
 //  - checks whether the end matches the start and, if not, blends the end into the start
 //
-// Usage:  npm run build:character
+// Usage:  npm run build:character [-- other-clip.fbx]
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -23,20 +24,16 @@ import { createServer } from 'vite';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.join(root, 'source-models');
 const originalModel = path.join(sourceDir, 'character-original.glb');
-const animationFile = path.join(sourceDir, 'looking-around.fbx');
 const mergedModel = path.join(sourceDir, 'character-idle.glb');
 
-const CLIP_NAME = 'Idle';
 /** Half a second of blending when the clip does not loop on its own */
 const BLEND_FRAMES = 15;
 const LOOP_TOLERANCE_DEGREES = 3;
 const LOOP_HEIGHT_TOLERANCE = 0.01;
 
-for (const file of [originalModel, animationFile]) {
-  if (!fs.existsSync(file)) {
-    console.error(`Missing source file: ${file}`);
-    process.exit(1);
-  }
+if (!fs.existsSync(originalModel)) {
+  console.error(`Missing source file: ${originalModel}`);
+  process.exit(1);
 }
 
 // Only used to load TypeScript modules, so skip the dev-server extras: no websocket (which clashes with
@@ -50,6 +47,17 @@ const vite = await createServer({
 });
 
 try {
+  // Which FBX to merge, and what to call the clip, come from CHARACTER_ANIMATION in sceneConfig.ts, so
+  // swapping the idle is one edit there. A file name on the command line overrides it for one run.
+  const { CHARACTER_ANIMATION } = await vite.ssrLoadModule('/src/three/sceneConfig.ts');
+  const CLIP_NAME = CHARACTER_ANIMATION.clipName;
+  const animationFile = path.join(sourceDir, process.argv[2] ?? CHARACTER_ANIMATION.sourceFile);
+  if (!fs.existsSync(animationFile)) {
+    console.error(`Missing source file: ${animationFile}`);
+    process.exit(1);
+  }
+  console.log(`Merging ${path.relative(root, animationFile)} as the "${CLIP_NAME}" clip`);
+
   const retarget = await vite.ssrLoadModule('/src/three/character/retarget.ts');
   const { FBXLoader } = await import(
     pathToFileURL(path.join(root, 'node_modules', 'three', 'examples', 'jsm', 'loaders', 'FBXLoader.js')).href

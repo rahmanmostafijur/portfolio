@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { fitToHeight, isGlb, pickClip } from '@/three/character/characterModel'
 import { disposeModel } from '@/three/character/disposeModel'
+import { softenCharacterMaterials, type MaterialSoftness } from '@/three/character/softenMaterials'
 
 export interface LoadedCharacter {
   /** The model, already sized to stand on y = 0 and centred on the vertical axis */
@@ -23,6 +24,7 @@ export interface LoadedCharacter {
 export async function loadCharacter(
   url: string,
   targetHeight: number,
+  softness: MaterialSoftness,
   signal: AbortSignal,
 ): Promise<LoadedCharacter | null> {
   const response = await fetch(url, { signal })
@@ -59,6 +61,7 @@ export async function loadCharacter(
   gltf.scene.traverse((object) => {
     if (object instanceof SkinnedMesh) object.frustumCulled = false
   })
+  softenCharacterMaterials(gltf.scene, softness)
 
   return { root, clip: pickClip(gltf.animations) }
 }
