@@ -22,15 +22,15 @@ export const CAMERA = {
   near: 0.1,
   far: 400,
   /** Distance from the mountain axis */
-  orbitRadius: 46,
-  height: 16,
+  orbitRadius: 66,
+  height: 26,
   /** Height of the point the camera looks at */
-  targetY: 8,
+  targetY: 6,
   /** Radians per second; one lap takes about two minutes */
   orbitSpeed: 0.05,
 } as const
 
-export const FOG = { near: 45, far: 150 } as const
+export const FOG = { near: 70, far: 200 } as const
 
 /** Scales the placeholder up so it reads at orbit distance; the real model gets its own sizing */
 export const CHARACTER_SCALE = 1.5
