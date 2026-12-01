@@ -20,6 +20,9 @@ export const ROCK_OPTIONS: RockOptions = {
   uvScale: 3,
 }
 
+/** Height of the floor disc; just under zero so the rock's base does not z-fight with it */
+export const FLOOR_Y = -0.02
+
 /** How far the rock is sunk into the floor, so it grows out of the ground instead of sitting on it */
 export const ROCK_SINK = 0.3
 
@@ -42,8 +45,11 @@ export const TEXTURES = {
     normalUrl: '/textures/ground-normal.webp',
   },
   rock: { size: 1024, seed: 3, url: '/textures/rock-detail.webp' },
-  /** WebP quality (0 to 100) for the baked files */
-  quality: 88,
+  /**
+   * WebP quality (0 to 100) for the baked files. Normal maps get more: they hold directions, not a
+   * picture, so compression error shows up as soft, blocky crack edges where the lighting reads.
+   */
+  quality: { picture: 88, normal: 95 },
 } as const
 
 /** The cracked floor: a disc, textured by repeating one baked tile */
