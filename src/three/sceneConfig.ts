@@ -87,8 +87,14 @@ export const WELL = {
   placeholderViewsPerProject: 3,
 } as const
 
-/** How the blank placeholder screens glow, so they read as lit screens rather than dark slabs */
-export const SCREEN = { emissiveIntensity: 0.7 } as const
+/**
+ * The screens are dark with a faint glow, so they stand out against the bright backdrop. The
+ * placeholder picture on each is drawn at this size (16:10, like the project images).
+ */
+export const SCREEN = { emissiveIntensity: 0.9, texture: { width: 512, height: 320, rimWidth: 4 } } as const
+
+/** Overall brightness after tone mapping: below 1 darkens everything, keeping highlights from clipping */
+export const EXPOSURE = 0.8
 
 /** Retina screens render at most 2x; 3x phones would cost 2.25x more pixels for no visible gain */
 export const MAX_PIXEL_RATIO = 2
@@ -115,11 +121,11 @@ export const FOG = { near: 2, far: 30 } as const
  * Light strengths. The hemisphere light is the warm ambient fill; the spot lights are in candela,
  * so they fall off with distance, which makes the pool of light around the rock.
  */
-export const LIGHTS = { fill: 0.8, pool: 700, back: 420, front: 90 } as const
+export const LIGHTS = { fill: 0.5, pool: 700, back: 420, front: 380 } as const
 
 /** The close glow right behind the character, and the huge halo behind the screens that lights the gaps */
-export const GLOW = { position: [0, 2.2, -3], size: 20, opacity: 0.5 } as const
-export const HALO = { position: [0, 6, -18], size: 60, opacity: 0.35 } as const
+export const GLOW = { position: [0, 2.2, -3], size: 20, opacity: 0.35 } as const
+export const HALO = { position: [0, 6, -18], size: 60, opacity: 0.3 } as const
 
 /** Low layers of mist hugging the floor, so the air is thickest near the ground */
 export const HAZE = { heights: [0.15, 0.5], radius: 30, opacity: 0.035 } as const
@@ -165,8 +171,11 @@ export const PALETTE = {
   halo: '#ffb24d',
   haze: '#ffa650',
   dust: '#ffcf9a',
-  screen: '#5e3b28',
-  screenGlow: '#a8683a',
+  screenFace: '#1c1815',
+  screenFaceDeep: '#131010',
+  screenText: 'rgba(255, 226, 200, 0.34)',
+  screenCounter: 'rgba(255, 226, 200, 0.22)',
+  screenRim: 'rgba(255, 196, 130, 0.55)',
   characterBody: '#3d5a80',
   characterHead: '#f2c9a5',
 } as const

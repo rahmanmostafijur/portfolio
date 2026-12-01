@@ -7,7 +7,7 @@ import Ground from '@/three/Ground'
 import Haze from '@/three/Haze'
 import Lights from '@/three/Lights'
 import Rock from '@/three/Rock'
-import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_TOP_Y } from '@/three/sceneConfig'
+import { CAMERA, EXPOSURE, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_TOP_Y } from '@/three/sceneConfig'
 import SkyDome from '@/three/SkyDome'
 import Well from '@/three/well/Well'
 
@@ -29,7 +29,10 @@ export default function Scene3D() {
         far: CAMERA.far,
         position: [...CAMERA.finalPosition],
       }}
-      onCreated={({ camera }) => camera.lookAt(...CAMERA.finalTarget)}
+      onCreated={({ camera, gl }) => {
+        camera.lookAt(...CAMERA.finalTarget)
+        gl.toneMappingExposure = EXPOSURE
+      }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <color attach="background" args={[PALETTE.sky]} />
