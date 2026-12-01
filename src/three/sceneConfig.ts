@@ -16,6 +16,28 @@ export const ROCK_OPTIONS: RockOptions = {
   noiseAmplitude: 0.45,
 }
 
+/** The open cylinder lined with rings of curved screens */
+export const WELL = {
+  shape: {
+    radius: 11,
+    ringCount: 3,
+    /** 16:10, matching the project image size */
+    aspect: 1.6,
+    ringGap: 0.5,
+    floorClearance: 1.2,
+    topPadding: 1.5,
+    frameThickness: 0.12,
+  },
+  /** Widest a screen may be, in degrees of arc around the well */
+  maxSpanDegrees: 45,
+  /** Share of its slot a screen fills; the rest is the gap between neighbours */
+  fill: 0.9,
+  /** Where the first screen of the lowest ring is centred: 180 is straight behind the character */
+  startAngleDegrees: 180,
+  /** Stand-in until profile.ts lists each project's real views */
+  placeholderViewsPerProject: 3,
+} as const
+
 /** The cracked floor: a disc, textured by repeating one procedural tile */
 export const GROUND = {
   radius: 60,
@@ -33,8 +55,8 @@ export const CAMERA = {
   near: 0.1,
   far: 200,
   /** Eye-level framing on the character, with the screens curving around and above */
-  finalPosition: [0, 3.4, 8.5],
-  finalTarget: [0, 5.2, 0],
+  finalPosition: [0, 3, 9],
+  finalTarget: [0, 4.4, 0],
 } as const
 
 export const FOG = { near: 8, far: 70 } as const

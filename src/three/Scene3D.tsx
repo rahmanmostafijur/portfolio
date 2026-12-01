@@ -3,6 +3,7 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import Ground from '@/three/Ground'
 import PlaceholderCharacter from '@/three/PlaceholderCharacter'
 import Rock from '@/three/Rock'
+import Well from '@/three/well/Well'
 import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
 
 function Lights() {
@@ -41,6 +42,7 @@ export default function Scene3D() {
       <fog attach="fog" args={[PALETTE.fog, FOG.near, FOG.far]} />
       <Lights />
       <Ground />
+      <Well />
       <Rock />
       <PlaceholderCharacter position={[0, ROCK_OPTIONS.height, 0]} />
     </Canvas>
