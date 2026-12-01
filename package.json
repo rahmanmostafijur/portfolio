@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "optimize:model": "node scripts/optimize-model.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -27,6 +28,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
     "@types/node": "^24.12.2",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.2.14",

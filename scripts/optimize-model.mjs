@@ -1,0 +1,42 @@
+// Compresses a character model for the web: Meshopt-compressed geometry and WebP textures capped
+// at 1024 px. Writes the result to public/models/character.glb, where the site loads it from.
+//
+// Usage: npm run optimize:model -- path/to/source.glb
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const output = path.join(root, 'public', 'models', 'character.glb');
+const cli = path.join(root, 'node_modules', '@gltf-transform', 'cli', 'bin', 'cli.js');
+
+const input = process.argv[2];
+if (!input) {
+  console.error('Usage: npm run optimize:model -- path/to/source.glb');
+  process.exit(1);
+}
+
+const inputPath = path.resolve(input);
+if (!fs.existsSync(inputPath)) {
+  console.error(`Source model not found: ${inputPath}`);
+  process.exit(1);
+}
+if (inputPath === output) {
+  console.error('The source must not be public/models/character.glb itself; keep your original elsewhere.');
+  process.exit(1);
+}
+
+fs.mkdirSync(path.dirname(output), { recursive: true });
+const result = spawnSync(
+  process.execPath,
+  [cli, 'optimize', inputPath, output, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '1024'],
+  { stdio: 'inherit' },
+);
+if (result.status !== 0) {
+  console.error('Optimising the model failed.');
+  process.exit(result.status ?? 1);
+}
+
+const kilobytes = (file) => (fs.statSync(file).size / 1024).toFixed(0);
+console.log(`${kilobytes(inputPath)} KB -> ${kilobytes(output)} KB  (${path.relative(root, output)})`);
