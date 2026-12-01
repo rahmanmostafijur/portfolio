@@ -174,6 +174,83 @@ describe('generateRock', () => {
     expect(checked).toBeGreaterThan(60)
   })
 
+  describe('rugged shaping', () => {
+    const rugged = {
+      ridgeAmplitude: 0.3,
+      ledgeStrength: 0.6,
+      ledgeHeight: 0.3,
+      crackDepth: 0.12,
+    } satisfies Partial<RockOptions>
+    const smooth = withOptions({ detailAmplitude: 0, noiseAmplitude: 0, gullyDepth: 0 })
+    const ruggedRock = generateRock({ ...smooth, ...rugged })
+
+    /** Average height change between each vertex and the next one around its ring: a measure of fine detail */
+    const roughnessOf = (rock: ReturnType<typeof generateRock>): number => {
+      let total = 0
+      let count = 0
+      const { segments, rings } = options
+      for (let ring = 1; ring <= rings; ring++) {
+        for (let j = 0; j < segments; j++) {
+          const a = 1 + (ring - 1) * segments + j
+          const b = 1 + (ring - 1) * segments + ((j + 1) % segments)
+          total += Math.abs(rock.positions[a * 3 + 1] - rock.positions[b * 3 + 1])
+          count++
+        }
+      }
+      return total / count
+    }
+
+    test('adds fine detail on top of a smooth body', () => {
+      expect(roughnessOf(ruggedRock)).toBeGreaterThan(roughnessOf(generateRock(smooth)) * 2)
+    })
+
+    test.each(Object.keys(rugged) as (keyof typeof rugged)[])('%s changes the surface', (key) => {
+      // Ledge height cannot be zero while ledges are on, so it is changed to another size instead
+      const changed = generateRock({ ...smooth, ...rugged, [key]: key === 'ledgeHeight' ? 0.5 : 0 })
+      expect(changed.positions).not.toEqual(ruggedRock.positions)
+    })
+
+    test('still has a perfectly flat top and a rim at ground level, whatever the ruggedness', () => {
+      const flatRadius = options.plateauRadius * options.radius * 0.95
+      const firstRim = 1 + (options.rings - 1) * options.segments
+      for (let i = 0; i < vertexCount; i++) {
+        const distance = Math.hypot(ruggedRock.positions[i * 3], ruggedRock.positions[i * 3 + 2])
+        if (distance <= flatRadius) expect(ruggedRock.positions[i * 3 + 1]).toBe(options.height)
+      }
+      for (let j = 0; j < options.segments; j++) expect(ruggedRock.positions[(firstRim + j) * 3 + 1]).toBe(0)
+      expect(Math.max(...Array.from({ length: vertexCount }, (_, i) => ruggedRock.positions[i * 3 + 1]))).toBe(options.height)
+    })
+
+    test('ledges leave flat treads: many neighbouring rings sit at the same height, unlike a smooth slope', () => {
+      /** Share of flank ring-to-ring steps that are almost level, compared with the average step */
+      const flatShare = (rock: ReturnType<typeof generateRock>): number => {
+        const { segments, rings } = options
+        const heightAt = (ring: number, j: number): number => rock.positions[(1 + (ring - 1) * segments + j) * 3 + 1]
+        const steps: number[] = []
+        for (let ring = 1; ring < rings; ring++) {
+          for (let j = 0; j < segments; j++) {
+            const [lower, upper] = [heightAt(ring, j), heightAt(ring + 1, j)]
+            // Only the flank: not the flat top and not the rim, where the height is pinned
+            if (lower < options.height && upper > 0) steps.push(Math.abs(upper - lower))
+          }
+        }
+        const mean = steps.reduce((sum, step) => sum + step, 0) / steps.length
+        return steps.filter((step) => step < mean * 0.3).length / steps.length
+      }
+      const ledged = generateRock({ ...smooth, ledgeStrength: 1, ledgeHeight: 0.3 })
+      expect(flatShare(ledged)).toBeGreaterThan(flatShare(generateRock(smooth)) + 0.1)
+    })
+
+    test.each([
+      ['a negative ridge amplitude', { ridgeAmplitude: -0.1 }],
+      ['ledges stronger than 1', { ledgeStrength: 1.5 }],
+      ['ledges with no height', { ledgeStrength: 0.5, ledgeHeight: 0 }],
+      ['cracks as deep as the rock', { crackDepth: 1 }],
+    ])('rejects %s', (_label, overrides) => {
+      expect(() => generateRock(withOptions(overrides))).toThrow()
+    })
+  })
+
   test.each([
     ['too few rings', { rings: 1 }],
     ['quads far wider around the ring than they are deep (too few segments for the rings)', { rings: 22, segments: 12 }],

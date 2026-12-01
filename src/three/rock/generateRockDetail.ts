@@ -1,8 +1,11 @@
 // Draws a tileable rock-surface relief map as plain bytes, for use as a bump map. Pure and
 // seeded, so it is unit-tested in Node and run from the bake script (scripts/bake-textures.mjs).
 //
-// Three layers: ridged noise (sharp creases like weathered rock), wavy strata (the layering seen in
-// cliffs) and fine grain. Every noise is tileable, so the texture repeats without a seam.
+// Three layers: ridged noise (sharp creases like weathered rock), broad lumps and fine grain. Every
+// noise is tileable, so the texture repeats without a seam. There are deliberately no strata or
+// other straight bands: the map is projected onto the rock from several directions (see
+// rock/triplanarBump.ts), and any band in it would show as parallel stripes from one of them,
+// above all when looking straight down at the rock.
 import { clamp01, tileableFractalNoise, tileableValueNoise } from '@/three/procedural/noise'
 
 export interface RockDetailOptions {
@@ -14,10 +17,8 @@ export interface RockDetailOptions {
 const MIN_SIZE = 8
 const RIDGE_OCTAVES = 5
 const RIDGE_PERIOD = 4
-/** Whole bands of strata across the texture, so they line up at the edges */
-const STRATA_BANDS = 7
-const STRATA_WARP_PERIOD = 3
-const TWO_PI = Math.PI * 2
+/** Whole lumps across the texture, so they line up at the edges: broad, isotropic swells, not bands */
+const LUMP_PERIOD = 3
 
 /** Creases: 1 along thin lines where the noise crosses 0.5, falling away on either side. */
 function ridged(u: number, v: number, seed: number): number {
@@ -44,11 +45,9 @@ export function generateRockDetail({ size, seed }: RockDetailOptions): Uint8Clam
     for (let px = 0; px < size; px++) {
       const u = px / size
       const creases = ridged(u, v, seed)
-      // Strata run along the texture's x axis, bent by slow noise so they are not ruler-straight
-      const bend = tileableFractalNoise(u * STRATA_WARP_PERIOD, v * STRATA_WARP_PERIOD, STRATA_WARP_PERIOD, seed + 20, 3)
-      const strata = 0.5 + 0.5 * Math.sin(TWO_PI * (v * STRATA_BANDS + bend * 1.2))
+      const lumps = tileableFractalNoise(u * LUMP_PERIOD, v * LUMP_PERIOD, LUMP_PERIOD, seed + 20, 3)
       const grain = tileableFractalNoise(u * 48, v * 48, 48, seed + 30, 2)
-      detail[py * size + px] = clamp01(0.6 * creases + 0.22 * strata + 0.18 * grain) * 255
+      detail[py * size + px] = clamp01(0.62 * creases + 0.2 * lumps + 0.18 * grain) * 255
     }
   }
   return detail

@@ -33,6 +33,17 @@ export interface RockOptions {
   gullyDepth: number
   /** World units covered by one repeat of a texture mapped from above */
   uvScale: number
+  /**
+   * Strength of ridged multi-octave displacement (sharp crests and creases at several scales), as a
+   * fraction of `height`. This is what makes a body read as fractured stone rather than a lump. Default 0.
+   */
+  ridgeAmplitude?: number
+  /** How far the flank is pulled onto flat steps with steep risers: 0 is smooth, 1 fully stepped. Default 0. */
+  ledgeStrength?: number
+  /** Height of one step, in world units; required when `ledgeStrength` is above 0 */
+  ledgeHeight?: number
+  /** Depth of narrow cracks cut into the flank, as a fraction of `height` (0 up to, not including, 1). Default 0. */
+  crackDepth?: number
 }
 
 export interface RockMesh {
@@ -64,6 +75,19 @@ const GULLY_FREQUENCY = 3
 const JITTER = 0.3
 /** Fraction of the slope (from the top's rim) over which the shaping noise fades in */
 const NOISE_FADE_IN = 0.25
+/** Ridged noise: first octave's features per world unit, and how many octaves are stacked */
+const RIDGE_FREQUENCY = 1.1
+const RIDGE_OCTAVES = 4
+/** Ridged noise averages about this, so subtracting it makes the displacement go both up and down */
+const RIDGE_MEAN = 0.45
+const RIDGE_OCTAVE_WEIGHT = 0.55
+/** Cracks: features per world unit, and how close to the noise's crest a crack must be to cut */
+const CRACK_FREQUENCY = 2.2
+const CRACK_THRESHOLD = [0.9, 0.985] as const
+/** Ledges: how fast the level offset that keeps the steps from being level contour lines varies */
+const LEDGE_WARP_FREQUENCY = 0.7
+/** Share of one step spent rising (steeply); the rest of the step is the flat tread */
+const LEDGE_RISER = [0.3, 0.7] as const
 
 function assertValid(options: RockOptions): void {
   const { radius, height, rings, segments, plateauRadius, ringSpacingPower, slopeFalloff } = options
@@ -87,6 +111,13 @@ function assertValid(options: RockOptions): void {
   }
   if (!(gullyDepth >= 0 && gullyDepth < 1)) throw new Error('Gully depth must be a fraction below 1')
   if (!(uvScale > 0)) throw new Error('Texture scale must be positive')
+  const { ridgeAmplitude = 0, ledgeStrength = 0, ledgeHeight, crackDepth = 0 } = options
+  if (!(ridgeAmplitude >= 0)) throw new Error('Ridge amplitude cannot be negative')
+  if (!(ledgeStrength >= 0 && ledgeStrength <= 1)) throw new Error('Ledge strength must be between 0 and 1')
+  if (ledgeStrength > 0 && !(ledgeHeight !== undefined && ledgeHeight > 0)) {
+    throw new Error('Ledges need a positive step height')
+  }
+  if (!(crackDepth >= 0 && crackDepth < 1)) throw new Error('Crack depth must be a fraction below 1')
   assertQuadsAreNotTooCoarse(options)
 }
 
@@ -127,8 +158,42 @@ function gullyLine(angle: number, seed: number): number {
   return smoothstep(0.88, 1, ridge)
 }
 
+/** Ridged multi-octave noise in 0..1: sharp crests where the noise crosses its middle, at several scales. */
+function ridgedNoise(x: number, z: number, seed: number): number {
+  let sum = 0
+  let weight = 1
+  let total = 0
+  for (let octave = 0; octave < RIDGE_OCTAVES; octave++) {
+    const noise = fractalNoise(x, z, seed + octave, RIDGE_FREQUENCY * 2 ** octave, 1)
+    const crest = 1 - Math.abs(noise * 2 - 1)
+    sum += weight * crest * crest
+    total += weight
+    weight *= RIDGE_OCTAVE_WEIGHT
+  }
+  return sum / total
+}
+
+/** 0 almost everywhere, rising to 1 along thin winding lines: where the cracks run. */
+function crackLine(x: number, z: number, seed: number): number {
+  const crest = 1 - Math.abs(fractalNoise(x, z, seed + 400, CRACK_FREQUENCY, 2) * 2 - 1)
+  return smoothstep(CRACK_THRESHOLD[0], CRACK_THRESHOLD[1], crest)
+}
+
+/**
+ * Pulls a height onto flat treads joined by steep risers, every `step` world units. The levels are
+ * offset by slow noise first, so the treads wander across the flank instead of forming level contour
+ * lines, which would read as stripes.
+ */
+function stepped(height: number, step: number, x: number, z: number, seed: number): number {
+  const warp = (fractalNoise(x, z, seed + 300, LEDGE_WARP_FREQUENCY, 2) - 0.5) * 2 * step
+  const level = (height + warp) / step
+  const whole = Math.floor(level)
+  return (whole + smoothstep(LEDGE_RISER[0], LEDGE_RISER[1], level - whole)) * step - warp
+}
+
 function heightAt(options: RockOptions, x: number, z: number, t: number, angle: number): number {
   const { seed, height, plateauRadius, slopeFalloff, noiseAmplitude, detailAmplitude, gullyDepth } = options
+  const { ridgeAmplitude = 0, ledgeStrength = 0, ledgeHeight, crackDepth = 0 } = options
   // 0 on the flat top, 1 at the rim
   const slope = clamp01((t - plateauRadius) / (1 - plateauRadius))
   const base = height * Math.pow(1 - slope, slopeFalloff)
@@ -137,8 +202,16 @@ function heightAt(options: RockOptions, x: number, z: number, t: number, angle: 
   const lumps = (fractalNoise(x, z, seed, LUMP_FREQUENCY, LUMP_OCTAVES) - 0.5) * 2 * noiseAmplitude * height
   const roughness =
     (fractalNoise(x, z, seed + 50, ROUGHNESS_FREQUENCY, ROUGHNESS_OCTAVES) - 0.5) * 2 * detailAmplitude * height
+  const ridges = ridgeAmplitude > 0 ? (ridgedNoise(x, z, seed + 600) - RIDGE_MEAN) * 2 * ridgeAmplitude * height : 0
+  const shaped = base + (lumps + roughness + ridges) * flankWeight
+
+  const withLedges =
+    ledgeStrength > 0 && ledgeHeight !== undefined
+      ? shaped + (stepped(shaped, ledgeHeight, x, z, seed) - shaped) * ledgeStrength * flankWeight
+      : shaped
   const gully = gullyDepth * height * gullyLine(angle, seed) * smoothstep(0.1, 0.45, slope) * (1 - slope)
-  return Math.min(height, Math.max(0, base + (lumps + roughness) * flankWeight - gully))
+  const crack = crackDepth > 0 ? crackDepth * height * crackLine(x, z, seed) * flankWeight : 0
+  return Math.min(height, Math.max(0, withLedges - gully - crack))
 }
 
 function buildIndices(rings: number, segments: number): Uint32Array {
