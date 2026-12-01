@@ -2,15 +2,15 @@ import { useMemo } from 'react'
 import { Color } from 'three'
 import { clamp01, fractalNoise, smoothstep } from '@/three/procedural/noise'
 import { generateRock, type RockMesh } from '@/three/rock/generateRock'
-import { PALETTE, ROCK_BUMP_SCALE, ROCK_OPTIONS, ROCK_SINK, TEXTURES } from '@/three/sceneConfig'
+import { FLOOR_Y, PALETTE, ROCK_BUMP_SCALE, ROCK_OPTIONS, ROCK_SINK, TEXTURES } from '@/three/sceneConfig'
 import { useLoadedTextures } from '@/three/textures/useLoadedTextures'
 
 const BASE_COLOR = new Color(PALETTE.rockBase)
 const TOP_COLOR = new Color(PALETTE.rockTop)
 /** Where the rock meets the floor it takes on the floor's colour, so the join does not show as a seam */
 const FOOT_COLOR = new Color(PALETTE.groundPlate).multiplyScalar(0.4)
-/** Share of the height, from the bottom, over which the rock blends into the floor */
-const FOOT_BLEND_HEIGHT = 0.16
+/** World units above the floor line over which the rock blends into the floor colour */
+const FOOT_BLEND_HEIGHT = 0.35
 
 const ROCK_TEXTURES = { detail: { url: TEXTURES.rock.url, isColor: false, repeat: 1 } } as const
 
@@ -27,7 +27,9 @@ function buildVertexColors(mesh: RockMesh, seed: number): Float32Array {
     const strata = 0.5 + 0.5 * Math.sin(y * 14 + patches * 5)
     const light = clamp01(ratio * 0.9 + (patches - 0.5) * 0.5 + (strata - 0.5) * 0.18)
     scratch.lerpColors(BASE_COLOR, TOP_COLOR, light)
-    scratch.lerp(FOOT_COLOR, (1 - smoothstep(0, FOOT_BLEND_HEIGHT, ratio)) * 0.85)
+    // The mesh is sunk into the floor, so measure the blend from the visible floor line, not the mesh's base
+    const aboveFloor = y - ROCK_SINK - FLOOR_Y
+    scratch.lerp(FOOT_COLOR, (1 - smoothstep(0, FOOT_BLEND_HEIGHT, aboveFloor)) * 0.85)
     scratch.toArray(colors, i * 3)
   })
   return colors

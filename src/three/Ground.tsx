@@ -1,4 +1,4 @@
-import { GROUND, PALETTE, TEXTURES } from '@/three/sceneConfig'
+import { FLOOR_Y, GROUND, PALETTE, TEXTURES } from '@/three/sceneConfig'
 import { useLoadedTextures } from '@/three/textures/useLoadedTextures'
 
 /** The disc's UVs span its whole diameter, so repeat once per `tileSize` world units */
@@ -20,7 +20,7 @@ export default function Ground() {
   if (!textures && !hasFailed) return null
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]}>
       <circleGeometry args={[GROUND.radius, 64]} />
       <meshStandardMaterial
         key={textures ? 'textured' : 'plain'}
