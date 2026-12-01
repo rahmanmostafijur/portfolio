@@ -114,6 +114,22 @@ export const CAMERA = {
   finalTarget: [0, 2, 0],
 } as const
 
+/** The scroll-driven descent from a top-down view into the final pose */
+export const DESCENT = {
+  /** Camera height at the top, straight above the character; high enough to see the whole ring of screens */
+  startHeight: 42,
+  /** How many screen heights of scrolling it takes to reach the bottom */
+  scrollScreens: 3.5,
+  /** How fast the camera catches up with the scroll position, per second (higher is snappier) */
+  smoothing: 6,
+  /** Share of the descent over which the title fades out */
+  titleFadeEnd: 0.18,
+  /** The glows behind the character fade in between these two points of the descent (see glowStrength) */
+  glowFade: { start: 0.65, end: 0.95 },
+  /** Fog while looking down from the top: far enough that the whole well stays clear */
+  topFog: { near: 40, far: 140 },
+} as const
+
 /** Distance haze in the glow's colour: the floor and far screens melt into amber instead of black */
 export const FOG = { near: 2, far: 30 } as const
 
@@ -162,6 +178,8 @@ export const PALETTE = {
   sky: HORIZON,
   fog: HORIZON,
   loaderBackground: '#140a06',
+  titleText: '#fff1de',
+  titleShadow: 'rgba(110, 40, 0, 0.55)',
   groundPlate: '#6a5240',
   rockBase: '#1f1812',
   rockTop: '#54463a',

@@ -6,9 +6,7 @@ import SceneErrorBoundary from '@/three/SceneErrorBoundary'
 import SceneLoader from '@/three/SceneLoader'
 
 // three.js and React Three Fiber live in this chunk and are never fetched unless the layer mounts
-const Scene3D = lazy(() => import('@/three/Scene3D'))
-
-const SCENE_LABEL = 'Interactive 3D scene: a character standing on a low mound, surrounded by rings of floating project screens'
+const Experience3D = lazy(() => import('@/three/Experience3D'))
 
 let cachedDecision: boolean | null = null
 
@@ -69,10 +67,7 @@ export default function ImmersiveLayer() {
         }}
       >
         <Suspense fallback={<SceneLoader />}>
-          {/* The label sits here, not on the outer wrapper, so the loader's status stays announced */}
-          <div role="img" aria-label={SCENE_LABEL} className="absolute inset-0">
-            <Scene3D />
-          </div>
+          <Experience3D />
         </Suspense>
       </SceneErrorBoundary>
     </div>,
