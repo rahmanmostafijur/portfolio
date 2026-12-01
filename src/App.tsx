@@ -4,6 +4,7 @@ import ScrollManager from '@/components/layout/ScrollManager';
 import CustomCursor from '@/components/layout/CustomCursor';
 import Footer from '@/components/layout/Footer';
 import Navbar from '@/components/layout/Navbar';
+import ImmersiveLayer from '@/three/ImmersiveLayer';
 import HomePage from '@/pages/HomePage';
 import BlogPage from '@/pages/BlogPage';
 import BlogPostPage from '@/pages/BlogPostPage';
@@ -50,6 +51,7 @@ export default function App() {
         <DockNav />
       </Suspense>
       <CustomCursor />
+      <ImmersiveLayer />
     </>
   );
 }
