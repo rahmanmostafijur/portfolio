@@ -100,7 +100,9 @@ function assertValid(options: MountainOptions): void {
   if (!(plateauRadius >= 0 && plateauRadius < 1)) {
     throw new Error('Plateau radius must be a fraction below 1')
   }
-  if (!(ringSpacingPower > 0)) throw new Error('Ring spacing power must be positive')
+  // Below 1 the gaps shrink outward, and a ring's jitter could then carry it past its neighbour
+  // and flip triangles. At 1 or more every ring sits farther from its inner neighbour than it jitters.
+  if (!(ringSpacingPower >= 1)) throw new Error('Ring spacing power must be at least 1')
   if (!(noiseAmplitude >= 0)) throw new Error('Noise amplitude cannot be negative')
 }
 

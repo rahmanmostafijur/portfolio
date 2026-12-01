@@ -9,18 +9,32 @@ interface WebGLProbe {
   isSoftwareRenderer: boolean
 }
 
-/** Creates a throwaway WebGL context to see whether the GPU path exists and is real hardware. */
+/** Releases a probe context right away; the real scene creates its own. */
+function release(gl: WebGL2RenderingContext): void {
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+}
+
+/**
+ * Creates throwaway WebGL2 contexts to see whether the GPU path exists and is real hardware.
+ * WebGL2 only: three.js cannot create a renderer on WebGL1, so a WebGL1-only device counts as none.
+ */
 function probeWebGL(): WebGLProbe {
   try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
+    const gl = document.createElement('canvas').getContext('webgl2')
     if (!gl) return { hasWebGL: false, isSoftwareRenderer: false }
 
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
     const renderer = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : ''
-    // Release the GPU context right away; the real scene creates its own
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return { hasWebGL: true, isSoftwareRenderer: SOFTWARE_RENDERER.test(renderer) }
+    release(gl)
+
+    // Browsers refuse this flag when the context would be CPU-rendered or badly slow. It is more
+    // reliable than the renderer name, which some browsers mask, so the name is only a second opinion.
+    const fastGl = document
+      .createElement('canvas')
+      .getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+    if (fastGl) release(fastGl)
+
+    return { hasWebGL: true, isSoftwareRenderer: fastGl === null || SOFTWARE_RENDERER.test(renderer) }
   } catch {
     return { hasWebGL: false, isSoftwareRenderer: false }
   }

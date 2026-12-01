@@ -113,6 +113,7 @@ describe('generateMountain', () => {
     ['a plateau as wide as the mountain', { plateauRadius: 1 }],
     ['a non-positive radius', { radius: 0 }],
     ['a non-positive height', { height: -3 }],
+    ['ring spacing that shrinks outward (jitter could cross rings)', { ringSpacingPower: 0.5 }],
   ])('rejects %s', (_label, overrides) => {
     expect(() => generateMountain(withOptions(overrides))).toThrow()
   })
