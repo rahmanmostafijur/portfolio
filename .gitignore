@@ -13,6 +13,9 @@ dist-ssr
 *.local
 .env
 
+# Original, uncompressed character model; the site serves the optimised copy in public/models
+source-models
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
