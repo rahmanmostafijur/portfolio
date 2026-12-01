@@ -73,6 +73,9 @@ export const DUST = { count: 400, seed: 21, radius: 10, height: 18, size: 0.04 }
 /** Standing height of the character, in world units. The placeholder is scaled to match. */
 export const CHARACTER_HEIGHT = 2.7
 
+/** Where the character model is served from; until the file exists, the placeholder is shown */
+export const CHARACTER_URL = '/models/character.glb'
+
 /** Warm, dusty palette. Change colours here; nothing else in the scene hard-codes one. */
 export const PALETTE = {
   sky: '#1d0e07',

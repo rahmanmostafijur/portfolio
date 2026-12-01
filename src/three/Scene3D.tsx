@@ -1,10 +1,10 @@
 import { Canvas } from '@react-three/fiber'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import BackGlow from '@/three/BackGlow'
+import Character from '@/three/Character'
 import Dust from '@/three/dust/Dust'
 import Ground from '@/three/Ground'
 import Lights from '@/three/Lights'
-import PlaceholderCharacter from '@/three/PlaceholderCharacter'
 import Rock from '@/three/Rock'
 import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
 import Well from '@/three/well/Well'
@@ -36,7 +36,7 @@ export default function Scene3D() {
       <Ground />
       <Well />
       <Rock />
-      <PlaceholderCharacter position={[0, ROCK_OPTIONS.height, 0]} />
+      <Character position={[0, ROCK_OPTIONS.height, 0]} />
       <BackGlow />
       <Dust />
     </Canvas>
