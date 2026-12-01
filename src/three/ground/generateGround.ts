@@ -50,7 +50,12 @@ const GRAIN_STRENGTH = 0.05
 const PLATE_TINT_RANGE = 0.14
 const CRACK_LUMINANCE = 0.04
 const PLATE_LUMINANCE = 0.62
-const WRAP_MARGIN = 6
+/**
+ * A lookup can land this many cells outside the grid: the warp, scaled up for the densest network.
+ * The wrap table covers that plus the 3x3 search around it, so raising the warp or the density can
+ * never read past the table's end.
+ */
+const WRAP_MARGIN = Math.ceil(WARP_AMPLITUDE * HAIRLINE_DENSITY) + 2
 
 interface Voronoi {
   cells: number

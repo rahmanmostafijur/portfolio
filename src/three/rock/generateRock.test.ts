@@ -135,8 +135,48 @@ describe('generateRock', () => {
     }
   })
 
+  test('never flips a triangle, across a sweep of ring counts, segment counts, outlines and seeds', () => {
+    const flippedIn = (rock: ReturnType<typeof generateRock>): number => {
+      let flipped = 0
+      for (let t = 0; t < rock.indices.length; t += 3) {
+        const [a, b, c] = [rock.indices[t], rock.indices[t + 1], rock.indices[t + 2]]
+        const area =
+          (rock.positions[b * 3 + 2] - rock.positions[a * 3 + 2]) * (rock.positions[c * 3] - rock.positions[a * 3]) -
+          (rock.positions[b * 3] - rock.positions[a * 3]) * (rock.positions[c * 3 + 2] - rock.positions[a * 3 + 2])
+        if (!(area > 0)) flipped++
+      }
+      return flipped
+    }
+    let checked = 0
+    for (const rings of [6, 12, 22, 32, 44]) {
+      for (const segments of [12, 24, 40, 56, 72]) {
+        for (const silhouetteAmplitude of [0, 0.2]) {
+          for (const seed of [1, 2, 3]) {
+            let rock
+            try {
+              rock = generateRock(withOptions({ rings, segments, silhouetteAmplitude, seed }))
+            } catch {
+              continue // a combination the generator refuses is allowed; one it accepts must be clean
+            }
+            checked++
+            expect({ rings, segments, silhouetteAmplitude, seed, flipped: flippedIn(rock) }).toEqual({
+              rings,
+              segments,
+              silhouetteAmplitude,
+              seed,
+              flipped: 0,
+            })
+          }
+        }
+      }
+    }
+    // Make sure the sweep really exercised many accepted configurations
+    expect(checked).toBeGreaterThan(60)
+  })
+
   test.each([
     ['too few rings', { rings: 1 }],
+    ['quads far wider around the ring than they are deep (too few segments for the rings)', { rings: 22, segments: 12 }],
     ['too few segments', { segments: 2 }],
     ['a plateau as wide as the rock', { plateauRadius: 1 }],
     ['a non-positive radius', { radius: 0 }],

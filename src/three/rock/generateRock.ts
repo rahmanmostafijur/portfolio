@@ -75,8 +75,7 @@ function assertValid(options: RockOptions): void {
     throw new Error(`Rock needs at least ${MIN_SEGMENTS} segments`)
   }
   if (!(plateauRadius >= 0 && plateauRadius < 1)) throw new Error('Plateau radius must be a fraction below 1')
-  // Below 1 the gaps shrink outward, and a ring's jitter could then carry it past its neighbour
-  // and flip triangles. At 1 or more every ring sits farther from its inner neighbour than it jitters.
+  // Below 1 the gaps shrink outward, so a ring's jitter is more likely to carry it past its neighbour
   if (!(ringSpacingPower >= 1)) throw new Error('Ring spacing power must be at least 1')
   if (!(slopeFalloff > 0)) throw new Error('Slope falloff must be positive')
   if (!(noiseAmplitude >= 0)) throw new Error('Noise amplitude cannot be negative')
@@ -88,6 +87,26 @@ function assertValid(options: RockOptions): void {
   }
   if (!(gullyDepth >= 0 && gullyDepth < 1)) throw new Error('Gully depth must be a fraction below 1')
   if (!(uvScale > 0)) throw new Error('Texture scale must be positive')
+  assertQuadsAreNotTooCoarse(options)
+}
+
+/**
+ * Triangles can flip when a ring's cells are much wider around the ring than they are deep: the
+ * outline noise differs between the two ends of a wide cell, and the curve of the ring bows it, so a
+ * thin cell can fold over. The settings in sceneConfig.ts are well inside this limit, and the tests
+ * sweep ring and segment counts to check that every configuration allowed here stays flat.
+ */
+const MAX_CELL_ASPECT = 6
+
+function assertQuadsAreNotTooCoarse(options: RockOptions): void {
+  const radii = ringRadii(options)
+  radii.forEach((ringRadius, i) => {
+    const depth = ringRadius - (i > 0 ? radii[i - 1] : 0)
+    const width = (Math.PI * 2 * ringRadius) / options.segments
+    if (width / depth > MAX_CELL_ASPECT) {
+      throw new Error('Rock cells are too wide for their depth: use more segments or fewer rings')
+    }
+  })
 }
 
 /** Ground radius of every ring, innermost first; the last one is exactly `radius` */
