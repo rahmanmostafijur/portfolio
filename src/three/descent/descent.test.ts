@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  atmosphereStrength,
   cameraPose,
   damp,
   fogAt,
@@ -189,6 +190,39 @@ describe('glowStrength', () => {
     ['an empty range', () => glowStrength(0.5, 0.7, 0.7)],
   ])('rejects %s', (_label, run) => {
     expect(run).toThrow()
+  })
+})
+
+describe('atmosphereStrength', () => {
+  test('is at full strength while looking down, where it is what lights the gaps and the floor', () => {
+    expect(atmosphereStrength(0, 0.6, 0.95)).toBe(1)
+    expect(atmosphereStrength(0.6, 0.6, 0.95)).toBe(1)
+  })
+
+  test('is gone once the camera is nearly level, where the glows behind the character take over', () => {
+    expect(atmosphereStrength(0.95, 0.6, 0.95)).toBe(0)
+    expect(atmosphereStrength(1, 0.6, 0.95)).toBe(0)
+  })
+
+  test('fades steadily in between', () => {
+    let previous = 1
+    for (const t of samples(100)) {
+      const strength = atmosphereStrength(t, 0.6, 0.95)
+      expect(strength).toBeLessThanOrEqual(previous + 1e-9)
+      previous = strength
+    }
+    expect(atmosphereStrength(0.775, 0.6, 0.95)).toBeCloseTo(0.5, 6)
+  })
+
+  test('crosses over with the glows: together they always add up to one', () => {
+    for (const t of samples(100)) {
+      const total = atmosphereStrength(t, 0.65, 0.95) + glowStrength(t, 0.65, 0.95)
+      expect(total).toBeCloseTo(1, 9)
+    }
+  })
+
+  test('rejects an end before the start', () => {
+    expect(() => atmosphereStrength(0.5, 0.9, 0.5)).toThrow()
   })
 })
 

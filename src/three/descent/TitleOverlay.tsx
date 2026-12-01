@@ -9,10 +9,14 @@ interface TitleOverlayProps {
 }
 
 /**
- * The name and title, large in the middle of the opening view, over a warm glow. It sits above the
+ * The name and title, floating over the centre of the well in the opening view. It sits above the
  * canvas and fades out as the camera descends. It is real HTML text, so it stays selectable,
  * translatable and readable by screen readers; it ignores the pointer so scrolling passes through.
  * Both lines come from profile.ts.
+ *
+ * There is no backdrop of its own: the rings of screens around it are the first impression, and a
+ * glow circle behind the text used to wash them out. The text is sized to sit inside the rings, and a
+ * dark shadow keeps it readable over the warm floor.
  */
 export default function TitleOverlay({ ref }: TitleOverlayProps) {
   return (
@@ -20,20 +24,15 @@ export default function TitleOverlay({ ref }: TitleOverlayProps) {
       ref={ref}
       className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center will-change-[opacity,transform]"
     >
-      <div
-        aria-hidden
-        className="absolute aspect-square w-[min(110vw,1100px)] rounded-full"
-        style={{ background: `radial-gradient(closest-side, ${PALETTE.glow}cc, ${PALETTE.glow}55 55%, transparent)` }}
-      />
       <h1
-        className="relative text-[clamp(3rem,9vw,8.5rem)] leading-[0.95] font-extrabold tracking-tight"
-        style={{ color: PALETTE.titleText, textShadow: `0 4px 40px ${PALETTE.titleShadow}` }}
+        className="max-w-[min(38vw,34rem)] text-[clamp(2rem,4.4vw,4.25rem)] leading-[1] font-extrabold tracking-tight"
+        style={{ color: PALETTE.titleText, textShadow: PALETTE.titleShadow }}
       >
         {profile.name}
       </h1>
       <p
-        className="relative mt-5 text-[clamp(0.9rem,2vw,1.6rem)] font-medium tracking-[0.32em] uppercase"
-        style={{ color: PALETTE.titleText, textShadow: `0 2px 20px ${PALETTE.titleShadow}` }}
+        className="mt-3 text-[clamp(0.65rem,1.05vw,0.95rem)] font-medium tracking-[0.28em] uppercase"
+        style={{ color: PALETTE.titleText, textShadow: PALETTE.titleShadow }}
       >
         {profile.title}
       </p>

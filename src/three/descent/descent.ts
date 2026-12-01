@@ -91,6 +91,17 @@ export function glowStrength(progress: number, start: number, end: number): numb
   return smootherstep(clamp01((progress - start) / (end - start)))
 }
 
+/**
+ * How strong the warm atmosphere on the floor should be for a descent progress: the mirror image of
+ * glowStrength. From above, the floor and the gaps between the rings would be black, so a flat glow
+ * lying on the floor lights them; it is full strength until `start` and gone by `end`. By then the
+ * camera is level and the glows behind the character do that job, so the two hand over to each other
+ * and their strengths always add up to one.
+ */
+export function atmosphereStrength(progress: number, start: number, end: number): number {
+  return 1 - glowStrength(progress, start, end)
+}
+
 export interface TitleFade {
   opacity: number
   scale: number
