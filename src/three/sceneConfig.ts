@@ -16,6 +16,15 @@ export const ROCK_OPTIONS: RockOptions = {
   noiseAmplitude: 0.45,
 }
 
+/** The cracked floor: a disc, textured by repeating one procedural tile */
+export const GROUND = {
+  radius: 60,
+  /** World units covered by one repeat of the texture */
+  tileSize: 12,
+  bumpScale: 2,
+  texture: { size: 1024, cells: 12, seed: 5 },
+} as const
+
 /** Retina screens render at most 2x; 3x phones would cost 2.25x more pixels for no visible gain */
 export const MAX_PIXEL_RATIO = 2
 

@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber'
 import { usePageVisible } from '@/hooks/usePageVisible'
+import Ground from '@/three/Ground'
 import PlaceholderCharacter from '@/three/PlaceholderCharacter'
 import Rock from '@/three/Rock'
 import { CAMERA, FOG, MAX_PIXEL_RATIO, PALETTE, ROCK_OPTIONS } from '@/three/sceneConfig'
@@ -12,16 +13,6 @@ function Lights() {
       <directionalLight color={PALETTE.backLight} intensity={5} position={[0, 8, -14]} />
       <directionalLight color={PALETTE.frontFill} intensity={0.7} position={[3, 6, 12]} />
     </>
-  )
-}
-
-/** Temporary flat floor; replaced by the cracked ground in the next commit. */
-function Ground() {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-      <circleGeometry args={[60, 48]} />
-      <meshStandardMaterial color={PALETTE.groundDust} roughness={1} />
-    </mesh>
   )
 }
 
