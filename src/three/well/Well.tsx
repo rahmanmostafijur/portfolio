@@ -67,7 +67,7 @@ function buildWell() {
  * released explicitly when the component unmounts.
  */
 export default function Well() {
-  const well = useMemo(buildWell, [])
+  const well = useMemo(() => buildWell(), [])
 
   useEffect(
     () => () => {
