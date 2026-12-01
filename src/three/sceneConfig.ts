@@ -44,7 +44,7 @@ export const GROUND = {
   /** World units covered by one repeat of the texture */
   tileSize: 12,
   bumpScale: 2,
-  texture: { size: 1024, cells: 12, seed: 5 },
+  texture: { size: 768, cells: 12, seed: 5 },
 } as const
 
 /** Retina screens render at most 2x; 3x phones would cost 2.25x more pixels for no visible gain */
