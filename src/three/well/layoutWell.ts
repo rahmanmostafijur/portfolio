@@ -10,6 +10,13 @@
 //  - alternate rings are shifted by half a slot, like bricks
 //  - views of one project are never side by side on a ring, and never touch the same project on the
 //    ring below, so a project's views end up on different rings or well apart on the same one
+//
+// How: a project's views are dealt onto *different* rings (so a ring can only hold a project twice
+// when it has more views than there are rings). Each ring is then ordered, and rotated, so that
+// nothing touches the ring below. If no arrangement is perfect the leftovers are listed in
+// `layout.conflicts` rather than hidden.
+
+import { hash01 } from '@/three/procedural/noise'
 
 export interface WellLayoutOptions {
   /** How many views each project has, in project order */
@@ -32,18 +39,20 @@ export interface WellScreen {
   centerAngleDegrees: number
 }
 
+export interface WellConflict {
+  kind: 'same-ring' | 'neighbouring-rings'
+  a: WellScreen
+  b: WellScreen
+}
+
 export interface WellLayout {
   screens: WellScreen[]
   /** Number of screens on each ring, lowest first */
   ringCounts: number[]
   /** Arc width of every screen; the same everywhere so every screen keeps one aspect ratio */
   spanDegrees: number
-}
-
-export interface WellConflict {
-  kind: 'same-ring' | 'neighbouring-rings'
-  a: WellScreen
-  b: WellScreen
+  /** Places where a project sits next to itself. Empty means the layout is clean. */
+  conflicts: WellConflict[]
 }
 
 interface ViewRef {
@@ -52,6 +61,9 @@ interface ViewRef {
 }
 
 const FULL_TURN = 360
+/** Extra orderings tried per ring, beyond the natural one and its mirror image, before accepting leftovers */
+const SHUFFLE_ATTEMPTS = 60
+const SHUFFLE_SEED = 17
 
 const normalizeDegrees = (angle: number): number => ((angle % FULL_TURN) + FULL_TURN) % FULL_TURN
 
@@ -74,32 +86,48 @@ function assertValid(options: WellLayoutOptions): void {
 }
 
 /**
- * First view of every project, then second view of every project, and so on. Walking the list in
- * this order keeps a project's views far apart, and neighbours in the list are different projects.
+ * Deals every view onto a ring. A project's views go to different rings (the emptiest ones), so a
+ * ring never holds the same project twice unless the project has more views than there are rings.
+ * Projects with the most views are dealt first, while every ring still has room. Within a project the
+ * first view lands on the lowest available ring, so first views gather at eye level.
  */
-function roundRobinOrder(viewsPerProject: readonly number[]): ViewRef[] {
-  const order: ViewRef[] = []
-  const mostViews = Math.max(...viewsPerProject)
-  for (let viewIndex = 0; viewIndex < mostViews; viewIndex++) {
-    viewsPerProject.forEach((count, projectIndex) => {
-      if (count > viewIndex) order.push({ projectIndex, viewIndex })
-    })
+function dealOntoRings(viewsPerProject: readonly number[], ringCount: number): ViewRef[][] {
+  const rings: ViewRef[][] = Array.from({ length: ringCount }, () => [])
+  const projectOrder = viewsPerProject
+    .map((views, projectIndex) => ({ views, projectIndex }))
+    .filter(({ views }) => views > 0)
+    .sort((a, b) => b.views - a.views || a.projectIndex - b.projectIndex)
+
+  for (const { views, projectIndex } of projectOrder) {
+    let usedRings = new Set<number>()
+    for (let viewIndex = 0; viewIndex < views; viewIndex++) {
+      if (usedRings.size === ringCount) usedRings = new Set()
+      let target = -1
+      for (let ring = 0; ring < ringCount; ring++) {
+        if (usedRings.has(ring)) continue
+        if (target === -1 || rings[ring].length < rings[target].length) target = ring
+      }
+      usedRings.add(target)
+      rings[target].push({ projectIndex, viewIndex })
+    }
   }
-  return order
+  return rings.map(naturalOrder)
 }
 
-/** Splits a list into `ringCount` consecutive chunks whose sizes differ by at most one. */
-function splitIntoRings(order: ViewRef[], ringCount: number): ViewRef[][] {
-  const baseSize = Math.floor(order.length / ringCount)
-  const largerRings = order.length % ringCount
-  const rings: ViewRef[][] = []
-  let start = 0
-  for (let ring = 0; ring < ringCount; ring++) {
-    const size = baseSize + (ring < largerRings ? 1 : 0)
-    rings.push(order.slice(start, start + size))
-    start += size
-  }
-  return rings
+/**
+ * Orders a ring's views by project, with a project's repeat appearances pushed a full round later,
+ * so repeats (only possible with more views than rings) are as far apart as the ring allows.
+ */
+function naturalOrder(entries: ViewRef[]): ViewRef[] {
+  const seen = new Map<number, number>()
+  return entries
+    .map((entry) => {
+      const round = seen.get(entry.projectIndex) ?? 0
+      seen.set(entry.projectIndex, round + 1)
+      return { entry, round }
+    })
+    .sort((a, b) => a.round - b.round || a.entry.projectIndex - b.entry.projectIndex)
+    .map(({ entry }) => entry)
 }
 
 /** Centre angle of every slot on a ring. Odd rings are shifted by half a slot (the brick offset). */
@@ -111,13 +139,28 @@ function slotAngles(ring: number, count: number, startAngleDegrees: number): num
 
 const rotate = <T>(items: T[], shift: number): T[] => items.map((_, i) => items[(i + shift) % items.length])
 
+/** Deterministic shuffle (seeded hash, Fisher-Yates), so the same data always gives the same layout. */
+function shuffled<T>(items: T[], attempt: number): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(hash01(attempt, i, SHUFFLE_SEED) * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+/** Number of neighbouring pairs (around the ring) that are the same project. */
+function sameRingPairs(entries: ViewRef[]): number {
+  if (entries.length < 2) return 0
+  let pairs = 0
+  entries.forEach((entry, i) => {
+    if (entry.projectIndex === entries[(i + 1) % entries.length].projectIndex) pairs++
+  })
+  return pairs
+}
+
 /** How many screens of `entries` would sit next to the same project on the ring below. */
-function touchesBelow(
-  entries: ViewRef[],
-  angles: number[],
-  below: WellScreen[],
-  spanDegrees: number,
-): number {
+function touchesBelow(entries: ViewRef[], angles: number[], below: WellScreen[], spanDegrees: number): number {
   let touching = 0
   entries.forEach((entry, i) => {
     for (const other of below) {
@@ -129,11 +172,37 @@ function touchesBelow(
   return touching
 }
 
+/**
+ * Picks the ordering and rotation of a ring that causes the fewest clashes, with the ring below and
+ * within itself. The natural order and the smallest rotation win ties, so tidy data stays tidy.
+ */
+function bestArrangement(entries: ViewRef[], angles: number[], below: WellScreen[], spanDegrees: number): ViewRef[] {
+  const candidates = [
+    entries,
+    [...entries].reverse(),
+    ...Array.from({ length: SHUFFLE_ATTEMPTS }, (_, attempt) => shuffled(entries, attempt)),
+  ]
+  let best = entries
+  let fewest = Infinity
+  for (const ordering of candidates) {
+    for (let shift = 0; shift < ordering.length; shift++) {
+      const arranged = rotate(ordering, shift)
+      const clashes = touchesBelow(arranged, angles, below, spanDegrees) + sameRingPairs(arranged)
+      if (clashes < fewest) {
+        fewest = clashes
+        best = arranged
+        if (clashes === 0) return best
+      }
+    }
+  }
+  return best
+}
+
 export function layoutWell(options: WellLayoutOptions): WellLayout {
   assertValid(options)
   const { viewsPerProject, ringCount, maxSpanDegrees, fill, startAngleDegrees } = options
 
-  const rings = splitIntoRings(roundRobinOrder(viewsPerProject), ringCount)
+  const rings = dealOntoRings(viewsPerProject, ringCount)
   const ringCounts = rings.map((ring) => ring.length)
   const spanDegrees = Math.min(maxSpanDegrees, (fill * FULL_TURN) / Math.max(...ringCounts))
 
@@ -142,34 +211,17 @@ export function layoutWell(options: WellLayoutOptions): WellLayout {
 
   rings.forEach((entries, ring) => {
     const angles = slotAngles(ring, entries.length, startAngleDegrees)
-
-    // Turn the ring just far enough that no screen sits next to the same project on the ring below
-    let bestShift = 0
-    if (ring > 0) {
-      let fewestTouching = Infinity
-      for (let shift = 0; shift < entries.length && fewestTouching > 0; shift++) {
-        const touching = touchesBelow(rotate(entries, shift), angles, below, spanDegrees)
-        if (touching < fewestTouching) {
-          fewestTouching = touching
-          bestShift = shift
-        }
-      }
-    }
-
-    below = rotate(entries, bestShift).map((entry, slot) => ({
-      ...entry,
-      ring,
-      slot,
-      centerAngleDegrees: angles[slot],
-    }))
+    const arranged = ring === 0 ? entries : bestArrangement(entries, angles, below, spanDegrees)
+    below = arranged.map((entry, slot) => ({ ...entry, ring, slot, centerAngleDegrees: angles[slot] }))
     screens.push(...below)
   })
 
-  return { screens, ringCounts, spanDegrees }
+  const layout = { screens, ringCounts, spanDegrees }
+  return { ...layout, conflicts: findConflicts(layout) }
 }
 
 /** Lists every place where a project sits next to itself; an empty list means the layout is clean. */
-export function findConflicts(layout: WellLayout): WellConflict[] {
+export function findConflicts(layout: Pick<WellLayout, 'screens' | 'ringCounts' | 'spanDegrees'>): WellConflict[] {
   const conflicts: WellConflict[] = []
   const byRing = layout.ringCounts.map((_, ring) =>
     layout.screens.filter((screen) => screen.ring === ring).sort((a, b) => a.slot - b.slot),

@@ -6,6 +6,7 @@ import {
   type WellLayout,
   type WellLayoutOptions,
 } from '@/three/well/layoutWell'
+import { hash01 } from '@/three/procedural/noise'
 
 const baseOptions: WellLayoutOptions = {
   viewsPerProject: Array(9).fill(3),
@@ -110,6 +111,51 @@ describe('layoutWell: uneven view counts', () => {
     ['one project with more views', [3, 2, 2, 2, 2, 2, 2, 2, 2]],
   ])('%s keeps every project apart', (_label, views) => {
     expect(findConflicts(layoutFor(views))).toEqual([])
+  })
+})
+
+describe('layoutWell: any realistic mix of 1 to 3 views per project', () => {
+  /** Deterministic stand-in for "whatever view counts the data ends up with" */
+  function randomViews(seed: number): number[] {
+    const projectCount = 6 + Math.floor(hash01(seed, 0, 1) * 7)
+    return Array.from({ length: projectCount }, (_, i) => 1 + Math.floor(hash01(seed, i + 1, 2) * 3))
+  }
+  const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0)
+  const cases = Array.from({ length: 600 }, (_, seed) => randomViews(seed)).filter(
+    (views) => sum(views) >= 18 && sum(views) <= 27,
+  )
+
+  test('the sample covers a meaningful number of cases', () => {
+    expect(cases.length).toBeGreaterThan(100)
+  })
+
+  test('never leaves a project next to itself', () => {
+    for (const views of cases) {
+      expect({ views, conflicts: findConflicts(layoutFor(views)).length }).toEqual({ views, conflicts: 0 })
+    }
+  })
+
+  test('keeps rings balanced and places every view once', () => {
+    for (const views of cases) {
+      const layout = layoutFor(views)
+      const sizes = layout.ringCounts
+      expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1)
+      const keys = new Set(layout.screens.map((screen) => `${screen.projectIndex}:${screen.viewIndex}`))
+      expect(keys.size).toBe(sum(views))
+    }
+  })
+
+  test.each([
+    ['seven per ring, uneven', [3, 1, 3, 2, 3, 3, 3, 1, 2]],
+    ['mixed 1 to 3', [1, 2, 3, 3, 2, 3, 2, 2, 1]],
+    ['eight projects', [3, 3, 1, 3, 1, 1, 3, 3]],
+  ])('handles the case that used to fail: %s', (_label, views) => {
+    expect(findConflicts(layoutFor(views))).toEqual([])
+  })
+
+  test('reports its own conflicts on the result, so a bad arrangement is never silent', () => {
+    const layout = layoutFor([3, 3, 3, 3, 3, 3, 3, 3, 3])
+    expect(layout.conflicts).toEqual(findConflicts(layout))
   })
 })
 
