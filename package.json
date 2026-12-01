@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "optimize:model": "node scripts/optimize-model.mjs",
+    "build:character": "node scripts/merge-animation.mjs",
     "bake:textures": "node scripts/bake-textures.mjs",
     "preview": "vite preview"
   },
